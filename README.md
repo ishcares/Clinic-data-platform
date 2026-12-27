@@ -1,0 +1,98 @@
+# Mini Clinical Data Platform
+
+Turns raw patient records into one clean, private dataset that researchers can query with counts only.
+Built for the Dumroo Hackathon, Problem 3.
+
+**Research question:** how many patients aged 18 or over when they started metformin, with type 2 diabetes, had an
+HbA1c above 5.7% on a later day? **Answer on the hackathon data: 66.**
+
+## Setup
+
+You need Python 3.11 or newer. These commands are for PowerShell on Windows.
+
+```powershell
+git clone https://github.com/ishcares/Clinic-data-platform
+cd Clinic-data-platform
+python -m pip install -r requirements.txt
+$env:CDP_SECRET_KEY = python -m cdp new-key
+```
+
+On Mac or Linux, the last line is `export CDP_SECRET_KEY=$(python -m cdp new-key)`.
+
+The key turns real patient IDs into made-up ones. Keep it somewhere safe and never commit it: the same key always gives
+the same made-up IDs, and a new key gives new ones.
+
+## Run it
+
+One command runs everything on any folder with the same four files:
+
+```powershell
+python -m cdp run --data "path\to\coherent-clinical-data-csv"
+```
+
+It takes about 10 seconds and writes three files to `output/`:
+
+| File | What it holds |
+|---|---|
+| `private.duckdb` | The clean, private dataset |
+| `rejected_rows.csv` | Every removed row: file, line number, rule and reason |
+| `rule_report.csv` | How many rows each rule affected |
+
+## Ask a new question
+
+```powershell
+python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 18
+```
+
+Leave out any option you don't need. You can also copy `questions/metformin_hba1c.toml`, change the settings and pass it
+with `run --question`. Counts under 10 are refused.
+
+The start day is the first day of the drug or, if no drug is given, of the diagnosis. Age and lab timing are measured
+from that day.
+
+## See the bad-input attacks
+
+In `examples/bad_inputs`, 12 made-up patients truly match, and each bad row tries to change that number.
+
+```powershell
+python -m cdp run --data examples/bad_inputs --out output/bad
+python -m cdp count --diagnosis 254637007 --out output/bad
+python -m pytest
+```
+
+The first command answers 12 and logs 9 bad rows. The second asks about a diagnosis that only one patient has, and is
+refused.
+
+## Cleaning rules
+
+Rows are from the hackathon data.
+
+| Rule | Rows | Why |
+|---|---|---|
+| Remove exact repeated rows | 1,249 | Done before timestamps are cut, or 40 real same-day results would also go |
+| Cut timestamps to the calendar date | 2,209,761 values | The day is kept as written, with no time zone change |
+| Blank a stop date that is before the start date | 70 | The start date is still good, so the row stays with `stop_status` = `bad stop date` |
+| Use generic drug names | 371,210 | `24 HR Metformin hydrochloride 500 MG...` becomes `metformin` |
+| Correct mislabelled protein units | 12,773 | 60 to 80 is only possible in g/L, but the label says g/dL |
+| Correct mislabelled globulin units | 12,773 | 2 to 4 is only possible in g/dL, but the label says g/L |
+| Use one name for the same unit | 14,670 | For example `[iU]/L` and `U/L` |
+| Leave normal blanks blank | 87,657 values | A blank stop or death date can be correct, and a guess would invent medical facts |
+| Remove unreadable lines, impossible dates, unknown patients, records before birth, blank required values, text that names the patient, values that are not numbers, wrong units and impossible values | 0 | None in this data. The attacks above test most of them |
+
+## Where things are
+
+| File | Job |
+|---|---|
+| `cdp/ingest.py` | Loads the files and logs unreadable lines |
+| `cdp/normalize.py`, `labs.py`, `drugs.py` | Cleaning rules |
+| `cdp/rules.py` | Logs every removed row and counts every change |
+| `cdp/privacy.py` | Made-up IDs and date shifting |
+| `cdp/question.py` | Finds the patients who match a question |
+| `cdp/guard.py` | Refuses counts under 10 |
+| `cdp/pipeline.py` | Runs the steps in order |
+| `cdp/reference/` | Lab units, unit conversions and drug names |
+
+See [DESIGN.md](DESIGN.md) for the design and its limits, and [AI_LOG.md](AI_LOG.md) for how AI was used.
+
+Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic, and the data
+is not in this repo.
