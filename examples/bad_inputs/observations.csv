@@ -1,0 +1,22 @@
+DATE,PATIENT,ENCOUNTER,CODE,DESCRIPTION,VALUE,UNITS,TYPE
+2015-03-01T09:00:00Z,good-01,visit-good-01,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-02,visit-good-02,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-03,visit-good-03,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-04,visit-good-04,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-05,visit-good-05,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-06,visit-good-06,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-07,visit-good-07,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-08,visit-good-08,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-09,visit-good-09,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-10,visit-good-10,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-11,visit-good-11,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-12,visit-good-12,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,wrong-unit,visit-wrong-unit,4548-4,Test lab,6.5,kg,numeric
+2015-03-01T09:00:00Z,wrong-label,visit-wrong-label,4548-4,Test lab,48,%,numeric
+2015-03-01T09:00:00Z,converted-unit,visit-converted-unit,4548-4,Test lab,38,mmol/mol,numeric
+2015-02-30T09:00:00Z,impossible-date,visit-impossible-date,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,not-a-number,visit-not-a-number,4548-4,Test lab,nan,%,numeric
+2012-01-01T23:00:00Z,same-day-test,visit-same-day-test,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,unknown-patient,visit-unknown-patient,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-01,visit-good-01,4548-4,Test lab,6.5,%,numeric
+2015-03-01T09:00:00Z,good-02,broken

@@ -59,11 +59,13 @@ def test_every_date_of_a_patient_moves_by_the_same_days(folder, tmp_path):
             assert set(moved) == {shift_days(KEY, i)}
 
 
-@pytest.mark.parametrize("birth, counts", [("1994-01-01", True), ("1994-01-02", False)])
+@pytest.mark.parametrize("birth, counts", [("1992-03-01", True), ("1992-03-02", False)])
 def test_18th_birthday_gives_the_same_answer_after_shifting(tmp_path, birth, counts):
-    ids = [f"{number:04}" for number in range(200)]  # different IDs get different shifts, and some cross a leap day
+    # Shifting this birth date can move it past 29 February 1992, which adds a day to the first 18 years.
+    ids = [f"{number:04}" for number in range(200)]
     folder = write_folder(tmp_path / "data", patients=[patient(i, birth=birth) for i in ids],
-                          conditions=[condition(i) for i in ids], medications=[drug(i) for i in ids],
+                          conditions=[condition(i) for i in ids],
+                          medications=[drug(i, start="2010-03-01T08:00:00Z") for i in ids],
                           observations=[lab(i) for i in ids])
     run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
     with open_database(tmp_path / "out") as con:

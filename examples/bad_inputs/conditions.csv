@@ -1,0 +1,21 @@
+START,STOP,PATIENT,ENCOUNTER,CODE,DESCRIPTION
+2010-01-01,,good-01,visit-good-01,44054006,Test condition
+2010-01-01,,good-02,visit-good-02,44054006,Test condition
+2010-01-01,,good-03,visit-good-03,44054006,Test condition
+2010-01-01,,good-04,visit-good-04,44054006,Test condition
+2010-01-01,,good-05,visit-good-05,44054006,Test condition
+2010-01-01,,good-06,visit-good-06,44054006,Test condition
+2010-01-01,,good-07,visit-good-07,44054006,Test condition
+2010-01-01,,good-08,visit-good-08,44054006,Test condition
+2010-01-01,,good-09,visit-good-09,44054006,Test condition
+2010-01-01,,good-10,visit-good-10,44054006,Test condition
+2010-01-01,,good-11,visit-good-11,44054006,Test condition
+2010-01-01,,good-12,visit-good-12,44054006,Test condition
+2010-01-01,,wrong-unit,visit-wrong-unit,44054006,Test condition
+2010-01-01,,wrong-label,visit-wrong-label,44054006,Test condition
+2010-01-01,,converted-unit,visit-converted-unit,44054006,Test condition
+2010-01-01,,impossible-date,visit-impossible-date,44054006,Test condition
+2010-01-01,,not-a-number,visit-not-a-number,44054006,Test condition
+2010-01-01,,same-day-test,visit-same-day-test,44054006,Test condition
+2010-01-01,,unknown-patient,visit-unknown-patient,44054006,Test condition
+2010-01-01,,good-07,visit-good-07,254637007,Rare condition

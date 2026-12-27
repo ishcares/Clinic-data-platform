@@ -18,6 +18,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   this when it read through every cleaned drug name.
 - 27 Dec: It gave me commands to run without the folder change in them. I ran them from my Desktop, so pytest
   picked up my other projects. I noticed the wrong project name in the output.
+- 27 Dec: It said that shifting dates could change someone's age because of leap days, but its test for this proved
+  nothing: the test still passed when the bug was put back. It now uses a birthday where shifting does matter.
 
 ## What I changed or rejected
 
@@ -30,6 +32,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   stop date is before their start date, and correct lab units that are clearly mislabelled.
 - 27 Dec: I wanted the data to say what happened when a medication ended, for example that the patient was healed.
   The files never give a reason, so we settled on a `stop_status` column: stopped, no stop date or bad stop date.
+- 27 Dec: I held back the AI's extra ideas until the required steps are finished and pushed, and moved the unit
+  finding into the normal rules report instead of making it a separate feature.
 
 ## Where the AI helped
 
@@ -39,3 +43,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: It noticed that 12,773 protein results and 12,773 globulin results carry the wrong unit label.
 - 27 Dec: It checked the cleaned data with separate plain Python: all 161,073 patient and start-date pairs had the
   same age, and the same 1,249 repeated lines were found.
+- 27 Dec: It searched the full private output for every real name, address and ID number, and found none.
+- 27 Dec: It tested the tests by planting 14 bugs in copies of the code. 13 were caught at first, and all 14 after
+  the leap-day test was fixed.
+- 27 Dec: It built the bad-input folder so that each accepted bad row would raise the answer. A simple count gives
+  19. The pipeline gives the correct 12.
