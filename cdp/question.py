@@ -31,7 +31,7 @@ class Question(BaseModel):
         if not self.lab and (self.above is not None or self.below is not None or self.lab_timing != "any"):
             raise ValueError("A lab value or a test day needs a lab test. Fill in the lab test too")
         if self.above is not None and self.below is not None and self.above >= self.below:
-            raise ValueError("No lab value can match. The 'above' number must be smaller than the 'below' number")
+            raise ValueError("'Above' must be smaller than 'below'")
         if (self.lab_timing != "any" or self.min_age is not None) and not (self.drug or self.diagnosis):
             raise ValueError("An age or a test day is measured from the start day. Fill in a drug or a diagnosis too")
         return self

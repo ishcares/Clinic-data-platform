@@ -119,7 +119,14 @@ python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5
 ```
 
 The first is answered. The query auditor refuses the second, in either order, from the command line or the web. It
-still remembers after a restart or a new pipeline run. To start again with an empty memory, delete the `output` folder.
+still remembers after a restart or a new pipeline run. For a demo, the data owner can clear its memory:
+
+```powershell
+python -m cdp audit-reset
+```
+
+It asks you to confirm, because a refused attack can work again afterwards. The reset is recorded in `audit-log`, the
+older entries stay there, and it is not on the web. Never use it with real researchers.
 
 ## For the hospital: see why a question was refused
 

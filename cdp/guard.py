@@ -12,6 +12,7 @@ SMALLEST_GROUP = 10
 TOO_FEW = f"fewer than {SMALLEST_GROUP} patients match"
 TOO_CLOSE = f"with an earlier answer, it would reveal a group of fewer than {SMALLEST_GROUP} patients"
 ANSWERED = "answered"
+RESET = "reset"
 
 
 @dataclass
@@ -69,14 +70,21 @@ def read_log(con: duckdb.DuckDBPyConnection, database: str = "private") -> list[
     """For the data owner. The real count is left out, because the owner may show this list to someone."""
     asked_for = "asked_for" if has_log(con, database, column="asked_for") else "'count'"  # logs from before profiles
     return con.execute(f"""select asked_at, {asked_for}, question, decision from {database}.query_log
-                           order by asked_at""").fetchall()
+                           order by rowid""").fetchall()
 
 
 def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[tuple[set[str], bool]]:
-    """Each group already revealed, and whether only its rounded count was shown."""
+    """Each group revealed since the last reset, and whether only its rounded count was shown."""
     rows = con.execute("""select distinct unnest(revealed), asked_for = 'funnel' from private.query_log
-                          where decision = ?""", [ANSWERED]).fetchall()
+                          where decision = ? and rowid > coalesce(
+                              (select max(rowid) from private.query_log where asked_for = ?), -1)""",
+                       [ANSWERED, RESET]).fetchall()
     return [(set(patients), is_rounded) for patients, is_rounded in rows]
+
+
+def forget_earlier_answers(con: duckdb.DuckDBPyConnection) -> None:
+    """For demos only. The old entries stay in the log, so a reset cannot hide what was asked before it."""
+    save_to_log(con, datetime.now(), RESET, Question.model_construct(), "memory cleared", [])
 
 
 def save_to_log(con: duckdb.DuckDBPyConnection, asked_at: datetime, asked_for: str, question: Question, decision: str,

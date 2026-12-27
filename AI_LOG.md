@@ -56,6 +56,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: I asked for names next to the codes, a "Load example" button and plain English messages on the web page.
 - 27 Dec: I designed the feasibility funnel to help researchers, with rounded counts, a friendly refusal and the biggest
   drop marked.
+- 28 Dec: I asked for an `audit-reset` command for demos that is recorded in the log and never on the web, and for a clear
+  message when "above" is not smaller than "below".
 
 ## Where the AI helped
 

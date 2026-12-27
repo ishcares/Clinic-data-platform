@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from cdp.database import open_database
 from cdp.funnel import NOT_SHARED, Step, ask_funnel
-from cdp.guard import ANSWERED, Answer, ask, read_log
+from cdp.guard import ANSWERED, RESET, Answer, ask, forget_earlier_answers, read_log
 from cdp.ingest import BadFolder
 from cdp.pipeline import AnswerChanged, run_pipeline
 from cdp.privacy import BadKey, read_key
@@ -86,11 +86,27 @@ def audit_log(out: Out = Path("output")):
     with clear_errors():
         log = read_log(open_database(out, read_only=True))
     for asked_at, asked_for, question, decision in log:
+        if asked_for == RESET:
+            typer.echo(f"{asked_at:%Y-%m-%d %H:%M:%S}  MEMORY CLEARED with audit-reset")
+            continue
         typer.echo(f"{asked_at:%Y-%m-%d %H:%M:%S}  {asked_for} {'ANSWERED' if decision == ANSWERED else 'REFUSED'}")
         typer.echo(f"  Question: {settings_in_words(question)}")
         if decision != ANSWERED:
             typer.echo(f"  Reason: {decision}")
-    typer.echo(f"{len(log)} questions asked")
+    typer.echo(f"{sum(asked_for != RESET for _, asked_for, _, _ in log)} questions asked")
+
+
+@app.command()
+def audit_reset(out: Out = Path("output"),
+                yes: Annotated[bool, typer.Option("--yes", help="Do not ask to confirm")] = False):
+    """For demos only, by the data owner: make the auditor forget earlier answers. The web API does not have this."""
+    with clear_errors():
+        open_database(out, read_only=True).close()
+    if not yes:
+        typer.confirm("For demos only. Attacks that were refused can work again after this. Clear the memory?", abort=True)
+    with clear_errors():
+        forget_earlier_answers(open_database(out))
+    typer.echo("Memory cleared. This is recorded in the audit log")
 
 
 @app.command()

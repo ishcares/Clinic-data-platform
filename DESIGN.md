@@ -58,7 +58,7 @@ matching lab test.
 - A profile shows an empty band as 0, and a funnel tells "no change" from a small drop, while a count of 0 is refused.
 - Every funnel step and profile band is remembered, so they can cause refusals later. If the last rule of a funnel removes
   1 to 9 patients, its exact count is refused.
-- Everyone shares one auditor memory, and deleting the output folder clears it. There are no logins, and the log does not
+- Everyone shares one auditor memory. `audit-reset` (for demos, and logged) or deleting the output folder clears it. There are no logins, and the log does not
   say who asked. So only the hospital should have that folder.
 - The private database is not anonymous: gender, race, shifted dates and rare diagnoses remain. Researchers should get
   answers, not the file.

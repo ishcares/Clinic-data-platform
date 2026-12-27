@@ -31,7 +31,7 @@ def test_unclear_questions_are_refused(web, params):
     assert web.get("/count", params=params).status_code == 422
 
 
-@pytest.mark.parametrize("path", ["/patients", "/labs", "/audit-log", "/private.duckdb"])
+@pytest.mark.parametrize("path", ["/patients", "/labs", "/audit-log", "/audit-reset", "/private.duckdb"])
 def test_there_is_no_page_that_shows_records(web, path):
     assert web.get(path).status_code == 404
 
@@ -56,8 +56,8 @@ def test_lab_names_on_the_page_show_the_unit_the_data_is_cleaned_to(web):
 @pytest.mark.parametrize("params, message", [
     ({}, "Fill in at least a diagnosis, a drug or a lab test"),
     ({"drug": "metformin", "above": 5.7}, "A lab value or a test day needs a lab test. Fill in the lab test too"),
-    ({"lab": "4548-4", "above": 5.7, "below": 5.0},
-     "No lab value can match. The 'above' number must be smaller than the 'below' number"),
+    ({"lab": "4548-4", "above": 5.7, "below": 5.0}, "'Above' must be smaller than 'below'"),
+    ({"lab": "4548-4", "above": 5.7, "below": 5.7}, "'Above' must be smaller than 'below'"),
     ({"lab": "4548-4", "min_age": 18},
      "An age or a test day is measured from the start day. Fill in a drug or a diagnosis too")])
 def test_messages_are_in_plain_english(web, params, message):
