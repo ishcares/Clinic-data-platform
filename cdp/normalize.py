@@ -13,6 +13,12 @@ REQUIRED_VALUES = {
     "medications": ["PATIENT", "START", "DESCRIPTION"],
     "observations": ["PATIENT", "DATE", "CODE", "VALUE"],
 }
+# Every text column that is copied into the private data.
+COPIED_TEXT = {
+    "conditions": ["CODE", "DESCRIPTION"],
+    "medications": ["CODE", "DESCRIPTION"],
+    "observations": ["CODE", "DESCRIPTION", "UNITS"],
+}
 TIMESTAMP = r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}"
 DATE = r"^\d{4}-\d{2}-\d{2}$"
 
@@ -97,12 +103,13 @@ def reject_before_birth(con, name: str) -> None:
 
 
 def reject_identifying_text(con, name: str) -> None:
-    """Descriptions reach the private data, so a row that names its own patient must not."""
-    text = "lower(r.DESCRIPTION)"
+    """These columns reach the private data, so a row that names its own patient must not."""
+    text = f"lower(concat_ws(' | ', {', '.join(f'r.{column}' for column in COPIED_TEXT[name])}))"
     numbers = " or ".join(f"contains({text}, lower(p.{column}))" for column in ["Id", "SSN", "DRIVERS", "PASSPORT", "ADDRESS"])
-    # Both names together, because a single one can be an ordinary word: "White" is in "White oak IgE".
-    full_name = f"(contains({text}, lower(p.FIRST)) and contains({text}, lower(p.LAST)))"
-    reject(con, name, "identifying text", "DESCRIPTION contains the patient's own name, address or ID number",
+    # First name and surname together, because one alone can be an ordinary word: "White" is in "White oak IgE".
+    surname = f"(contains({text}, lower(p.LAST)) or contains({text}, lower(p.MAIDEN)))"
+    full_name = f"(contains({text}, lower(p.FIRST)) and {surname})"
+    reject(con, name, "identifying text", "the row contains the patient's own name, address or ID number",
            f"line in (select r.line from raw.{name} r join raw.patients p on p.Id = r.PATIENT where {numbers} or {full_name})")
 
 

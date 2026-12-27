@@ -112,6 +112,13 @@ The page uses the web API, which you can also try at <http://127.0.0.1:8000/docs
 `GET /count?diagnosis=44054006&drug=metformin` returns `{"patients": 215}`. A refused question returns
 `{"detail": "Refused"}`. Only your own computer can reach it.
 
+A different question needs only different inputs. Patients with hypertension who took lisinopril and had a systolic blood
+pressure above 140 (232 on the hackathon data):
+
+```powershell
+python -m cdp count --diagnosis 59621000 --drug lisinopril --lab 8480-6 --above 140
+```
+
 Leave out any option you don't need. You can also copy `questions/metformin_hba1c.toml`, change the settings and pass it
 with `run --question`. Counts under 10 are refused. A refusal never says why, because the reason is a clue.
 
@@ -207,6 +214,14 @@ python -m pytest
 
 The first command answers 12 and logs 9 bad rows. The second asks about a diagnosis that only one patient has, and is
 refused.
+
+The tests also search every output for the names, addresses and ID numbers in `patients.csv`. The hackathon data is not in
+this repo, so give its folder to include it in that search:
+
+```powershell
+$env:CDP_TEST_DATA = "path\to\coherent-clinical-data-csv"
+python -m pytest tests/test_no_real_details.py
+```
 
 ## Cleaning rules
 

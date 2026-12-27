@@ -7,6 +7,7 @@ from cdp.database import open_database
 from cdp.pipeline import AnswerChanged, check_same_patients, run_pipeline
 from cdp.privacy import BadKey, made_up_id, read_key, shift_days
 from cdp.question import Question, matching_patients
+from tests.find_real_details import find_real_details
 from tests.make_data import condition, drug, lab, patient, write_folder
 
 KEY = b"test-key-only-for-made-up-data-0123456789"
@@ -47,17 +48,23 @@ def test_shift_is_one_to_365_days_and_differs_between_patients():
     assert (min(shifts), max(shifts)) == (1, 365)
 
 
-def test_every_date_of_a_patient_moves_by_the_same_days(folder, tmp_path):
+def test_every_date_of_a_patient_moves_by_the_same_days(tmp_path):
+    real_dates = {
+        ("patients", "birth_date"): "1960-05-01", ("patients", "death_date"): "2020-02-29",
+        ("diagnoses", "start_date"): "2010-01-01", ("diagnoses", "stop_date"): "2011-06-30",
+        ("drugs", "start_date"): "2012-01-01", ("drugs", "stop_date"): "2012-03-01", ("labs", "date"): "2015-03-01",
+    }
+    folder = write_folder(tmp_path / "data", patients=[patient(i, death="2020-02-29") for i in IDS],
+                          conditions=[condition(i, stop="2011-06-30") for i in IDS],
+                          medications=[drug(i, stop="2012-03-01T08:00:00Z") for i in IDS], observations=[lab(i) for i in IDS])
     run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
     with open_database(tmp_path / "out") as con:
-        for i in IDS:
-            moved = con.execute("""
-                select date '1960-05-01' - p.birth_date, date '2010-01-01' - c.start_date,
-                       date '2012-01-01' - d.start_date, date '2012-03-01' - d.stop_date, date '2015-03-01' - l.date
-                from private.patients p join private.diagnoses c using (patient_id)
-                join private.drugs d using (patient_id) join private.labs l using (patient_id)
-                where patient_id = ?""", [made_up_id(KEY, i)]).fetchone()
-            assert set(moved) == {shift_days(KEY, i)}
+        date_columns = con.execute("""select table_name, column_name from duckdb_columns()
+                                      where database_name = 'private' and data_type = 'DATE'""").fetchall()
+        assert set(date_columns) == set(real_dates)  # a new date column must be added here too
+        for (table, column), real_date in real_dates.items():
+            moved = dict(con.execute(f"select patient_id, ?::date - {column} from private.{table}", [real_date]).fetchall())
+            assert moved == {made_up_id(KEY, i): shift_days(KEY, i) for i in IDS}
 
 
 @pytest.mark.parametrize("birth, counts", [("1992-03-01", True), ("1992-03-02", False)])
@@ -94,6 +101,21 @@ def test_description_that_names_the_patient_is_removed(tmp_path):
     run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
     log = (tmp_path / "out" / "rejected_rows.csv").read_text()
     assert "conditions.csv,2,identifying text" in log and "Testlast" not in log
+
+
+@pytest.mark.parametrize("file, row", [
+    ("conditions", condition("0001", code="999-00-0001")),
+    ("medications", drug("0001").replace("860975", "999-00-0001")),
+    ("observations", lab("0001", code="999-00-0001")),
+    ("observations", lab("0001", code="new-lab", unit="999-00-0001")),
+    ("conditions", condition("0001", code="Testfirst0001 Testmaiden")),
+])
+def test_identifying_text_in_any_copied_column_is_removed(tmp_path, file, row):
+    person = patient("0001").replace("Testlast0001,,,", "Testlast0001,,Testmaiden,")
+    folder = write_folder(tmp_path / "data", patients=[person], **{file: [row]})
+    run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
+    assert (tmp_path / "out" / "rejected_rows.csv").read_text().count(f"{file}.csv,2,identifying text") == 1
+    assert not find_real_details(folder, tmp_path / "out")
 
 
 @pytest.mark.parametrize("key", [None, "", "short"])

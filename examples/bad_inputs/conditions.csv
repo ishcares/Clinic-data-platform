@@ -11,11 +11,11 @@ START,STOP,PATIENT,ENCOUNTER,CODE,DESCRIPTION
 2010-01-01,,good-10,visit-good-10,44054006,Test condition
 2010-01-01,,good-11,visit-good-11,44054006,Test condition
 2010-01-01,,good-12,visit-good-12,44054006,Test condition
-2010-01-01,,wrong-unit,visit-wrong-unit,44054006,Test condition
-2010-01-01,,wrong-label,visit-wrong-label,44054006,Test condition
-2010-01-01,,converted-unit,visit-converted-unit,44054006,Test condition
-2010-01-01,,impossible-date,visit-impossible-date,44054006,Test condition
-2010-01-01,,not-a-number,visit-not-a-number,44054006,Test condition
-2010-01-01,,same-day-test,visit-same-day-test,44054006,Test condition
+2010-01-01,,row-wrong-unit,visit-row-wrong-unit,44054006,Test condition
+2010-01-01,,row-wrong-label,visit-row-wrong-label,44054006,Test condition
+2010-01-01,,row-converted-unit,visit-row-converted-unit,44054006,Test condition
+2010-01-01,,row-impossible-date,visit-row-impossible-date,44054006,Test condition
+2010-01-01,,row-not-a-number,visit-row-not-a-number,44054006,Test condition
+2010-01-01,,row-same-day-test,visit-row-same-day-test,44054006,Test condition
 2010-01-01,,unknown-patient,visit-unknown-patient,44054006,Test condition
 2010-01-01,,good-07,visit-good-07,254637007,Rare condition

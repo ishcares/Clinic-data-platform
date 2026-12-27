@@ -87,3 +87,7 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   but metformin loses more (167 against 149). My rule for 96 and 100 patients also clashed with the auditor, so the
   auditor now compares two rounded answers by the number they show.
 - 27 Dec: It planted 12 bugs in the funnel. The tests caught 9 at first, and all 12 after more tests were added.
+- 28 Dec: I asked for a gap check against the brief. It put a made-up SSN in the code column of a condition and a lab
+  test, and the SSN reached the output, because only descriptions were checked. Every copied text column is checked now.
+- 28 Dec: It also found that no test covered death dates or the stop dates of conditions. The code shifted them correctly,
+  and there is a test for every date column now.

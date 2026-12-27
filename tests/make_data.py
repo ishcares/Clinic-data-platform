@@ -11,8 +11,8 @@ HEADERS = {
 }
 
 
-def patient(id: str, birth: str = "1960-05-01", gender: str = "F") -> str:
-    return (f"{id},{birth},,999-00-{id},S{id},X{id},Mr.,Testfirst{id},Testlast{id},,,M,white,nonhispanic,{gender},Boston,"
+def patient(id: str, birth: str = "1960-05-01", gender: str = "F", death: str = "") -> str:
+    return (f"{id},{birth},{death},999-00-{id},S{id},X{id},Mr.,Testfirst{id},Testlast{id},,,M,white,nonhispanic,{gender},Boston,"
             f"{id} Test Street,Boston,Massachusetts,Suffolk County,02101,42.1,-71.1,100.00,50.00")
 
 
