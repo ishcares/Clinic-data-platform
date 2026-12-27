@@ -71,6 +71,15 @@ python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5
 
 The first is answered. The query auditor refuses the second, in either order, from the command line or the web.
 
+## For the hospital: see why a question was refused
+
+```powershell
+python -m cdp audit-log
+```
+
+This lists every question, the decision and the real reason. It is not on the web. If a researcher asks why they were
+refused, the hospital decides what to tell them.
+
 ## See the bad-input attacks
 
 In `examples/bad_inputs`, 12 made-up patients truly match, and each bad row tries to change that number.

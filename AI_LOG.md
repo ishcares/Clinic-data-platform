@@ -43,6 +43,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   auditor.
 - 27 Dec: The AI's refusals said which rule the question had broken. I decided that people should see only a plain
   refusal. The reason now stays in the private log.
+- 27 Dec: I decided that the hospital gets a command that shows the log, and that the hospital decides what to tell a
+  researcher who was refused.
 
 ## Where the AI helped
 

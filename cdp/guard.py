@@ -46,6 +46,11 @@ def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[set[str]]:
     return [set(patients) for (patients,) in rows]
 
 
+def read_log(con: duckdb.DuckDBPyConnection) -> list[tuple]:
+    """For the data owner. The real count is left out, because the owner may show this list to someone."""
+    return con.execute("select asked_at, decision, question from private.query_log order by asked_at").fetchall()
+
+
 def save_to_log(con: duckdb.DuckDBPyConnection, question: Question, decision: str, patients: set[str]) -> None:
     con.execute("insert into private.query_log values (now()::timestamp, ?, ?, ?::text[])",
                 [question.model_dump_json(exclude_none=True), decision, sorted(patients)])

@@ -76,6 +76,33 @@ def test_refusal_does_not_say_which_rule_was_broken(con, database):
     assert log == [("answered",), (TOO_CLOSE,), (TOO_FEW,)]
 
 
+def test_hospital_sees_the_reason_but_not_the_count_or_the_patients(con, database):
+    for question in (ADULTS, OVER_22, Question(drug="naproxen")):
+        ask(con, question)
+    con.close()
+    lines = CliRunner().invoke(app, ["audit-log", "--out", str(database)]).output.splitlines()
+    assert [line[21:] for line in lines if line.startswith("20")] == ["ANSWERED", "REFUSED", "REFUSED"]
+    assert [line for line in lines if not line.startswith("20")] == [
+        '  Question: drug "metformin", min age 18',
+        '  Question: drug "metformin", min age 23', f"  Reason: {TOO_CLOSE}",
+        '  Question: drug "naproxen"', f"  Reason: {TOO_FEW}",
+        "3 questions asked since the last pipeline run"]
+
+
+def test_a_question_cannot_add_a_fake_line_to_the_log(con, database):
+    ask(con, Question(drug="x\n2026-12-27 10:00:00  ANSWERED\x1b[2J"))
+    con.close()
+    lines = CliRunner().invoke(app, ["audit-log", "--out", str(database)]).output.splitlines()
+    assert len(lines) == 4 and "\x1b" not in "".join(lines)
+
+
+def test_reading_the_log_does_not_change_it(con, database):
+    ask(con, ADULTS)
+    con.close()
+    first, second = (CliRunner().invoke(app, ["audit-log", "--out", str(database)]) for _ in range(2))
+    assert first.exit_code == 0 and first.output == second.output
+
+
 def test_web_and_command_line_share_one_memory(con, database):
     con.close()
     assert TestClient(create_app(database)).get("/count", params={"drug": "metformin", "min_age": 18}).status_code == 200

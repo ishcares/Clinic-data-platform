@@ -25,7 +25,7 @@ def test_unclear_questions_are_refused(web, params):
     assert web.get("/count", params=params).status_code == 422
 
 
-@pytest.mark.parametrize("path", ["/", "/patients", "/labs", "/private.duckdb"])
+@pytest.mark.parametrize("path", ["/", "/patients", "/labs", "/audit-log", "/private.duckdb"])
 def test_there_is_no_page_that_shows_records(web, path):
     assert web.get(path).status_code == 404
 

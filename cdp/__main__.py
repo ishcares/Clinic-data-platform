@@ -1,4 +1,5 @@
 """Command line: python -m cdp run --data <folder>"""
+import json
 import secrets
 from pathlib import Path
 from typing import Annotated, Optional
@@ -7,7 +8,7 @@ import duckdb
 import typer
 from pydantic import ValidationError
 
-from cdp.guard import Answer, ask
+from cdp.guard import ANSWERED, Answer, ask, read_log
 from cdp.ingest import BadFolder
 from cdp.pipeline import AnswerChanged, open_database, run_pipeline
 from cdp.privacy import BadKey, read_key
@@ -15,6 +16,7 @@ from cdp.question import Question, load_question
 
 app = typer.Typer(add_completion=False, help="Mini Clinical Data Platform", pretty_exceptions_show_locals=False)
 EXAMPLES_SHOWN = 5
+DATABASE_BUSY = "another program is using the database. Try again in a moment"
 DEFAULT_QUESTION = Path(__file__).parent.parent / "questions" / "metformin_hba1c.toml"
 
 
@@ -59,9 +61,26 @@ def count(
     except ValidationError as error:
         stop(explain(error))
     except duckdb.IOException:
-        stop("another program is using the database. Try again in a moment")
+        stop(DATABASE_BUSY)
     except OSError as error:
         stop(str(error))
+
+
+@app.command()
+def audit_log(out: Annotated[Path, typer.Option(help="Folder with the private database")] = Path("output")):
+    """For the data owner only: every question asked, and why it was refused. The web API does not have this."""
+    try:
+        log = read_log(open_database(out))
+    except duckdb.IOException:
+        stop(DATABASE_BUSY)
+    except OSError as error:
+        stop(str(error))
+    for asked_at, decision, question in log:
+        typer.echo(f"{asked_at:%Y-%m-%d %H:%M:%S}  {'ANSWERED' if decision == ANSWERED else 'REFUSED'}")
+        typer.echo(f"  Question: {settings_in_words(question)}")
+        if decision != ANSWERED:
+            typer.echo(f"  Reason: {decision}")
+    typer.echo(f"{len(log)} questions asked since the last pipeline run")
 
 
 @app.command()
@@ -94,6 +113,15 @@ def stop(message: str) -> None:
 
 def explain(error: ValidationError) -> str:
     return "; ".join(f"{' '.join(str(part) for part in e['loc'])} {e['msg']}".strip() for e in error.errors())
+
+
+def settings_in_words(question: str) -> str:
+    settings = json.loads(question)
+    del settings["text"]
+    if "lab" not in settings:
+        del settings["lab_timing"]
+    # json.dumps keeps each value on one line, so nobody can type a drug name that looks like a new log entry.
+    return ", ".join(f"{name.replace('_', ' ')} {json.dumps(value)}" for name, value in settings.items())
 
 
 def show_answer(answer: Answer) -> None:

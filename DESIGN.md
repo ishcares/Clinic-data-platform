@@ -30,12 +30,13 @@ The auditor saves the made-up IDs behind every answer. It compares each new grou
 question if they differ by 1 to 9 patients. It compares patients, not counts, because two unrelated groups can have
 similar sizes.
 
-Every refusal looks the same: "REFUSED", with no reason. The reason is a clue, so it is kept only in the private log for
-the data owner. The cost is that an honest researcher is not told why either.
+Every refusal looks the same: "REFUSED", with no reason, because the reason is a clue. The hospital
+can see the reasons with the `audit-log` command, which is not on the web, and decides what to tell a researcher who
+asks.
 
 It does not stop everything. Three or more questions can still be combined, and someone who knows these rules can still
-guess why a question was refused. A real system would also limit the number of questions per researcher and add small random changes to
-the counts.
+guess why a question was refused. A real system would also limit the number of questions per researcher and add small
+random changes to the counts.
 
 ## Limits
 
@@ -47,6 +48,8 @@ the counts.
 - Each record must fit on one line. A line break inside quotes stops the run with a message.
 - The auditor keeps one memory for everyone, so one person's question can block another's. Running the pipeline again
   clears it, so only the data owner should do that.
+- The commands have no logins. Anyone who can open the private database can read the log, so only the hospital should
+  have that folder. The log also does not say who asked.
 - 2,222 records dated after the patient's death are kept. Most are death certificates and yearly scores.
 
 ## Left out, and why
