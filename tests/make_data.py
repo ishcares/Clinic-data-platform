@@ -16,6 +16,14 @@ def patient(id: str, birth: str = "1960-05-01") -> str:
             f"{id} Test Street,Boston,Massachusetts,Suffolk County,02101,42.1,-71.1,100.00,50.00")
 
 
+def condition(id: str, start: str = "2010-01-01", stop: str = "", code: str = "44054006") -> str:
+    return f"{start},{stop},{id},visit-{id},{code},Test condition"
+
+
+def drug(id: str, start: str = "2012-01-01T08:00:00Z", stop: str = "", name: str = "Metformin 500 MG Oral Tablet") -> str:
+    return f"{start},{stop},{id},payer,visit-{id},860975,{name},1.00,0.00,1,1.00,,"
+
+
 def lab(id: str, value: str = "6.5", unit: str = "%", date: str = "2015-03-01T09:00:00Z", code: str = "4548-4") -> str:
     return f"{date},{id},visit-{id},{code},Test lab,{value},{unit},numeric"
 

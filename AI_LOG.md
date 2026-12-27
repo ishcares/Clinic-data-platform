@@ -14,6 +14,10 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: Its first ingestion code passed its own 6 tests, but an unclosed quote crashed the whole run. Its first
   fix was worse: the run finished, but the rows after the quote disappeared without being logged. The AI found
   both by attacking its own code. Now every line is counted, and the run stops if any line is lost.
+- 27 Dec: Its brand-name table said Norinyl 1+50 contains ethinyl estradiol. It contains mestranol. The AI caught
+  this when it read through every cleaned drug name.
+- 27 Dec: It gave me commands to run without the folder change in them. I ran them from my Desktop, so pytest
+  picked up my other projects. I noticed the wrong project name in the output.
 
 ## What I changed or rejected
 
@@ -22,9 +26,16 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: I asked for the drug, diagnosis, lab code and threshold to be inputs instead of fixed in the code.
 - 27 Dec: I wanted bad data to be reported as a clear error, not hidden in a log file. So each run prints a
   warning with the file, line and reason.
+- 27 Dec: I approved three cleaning rules: remove exact copies before cutting timestamps, keep medications whose
+  stop date is before their start date, and correct lab units that are clearly mislabelled.
+- 27 Dec: I wanted the data to say what happened when a medication ended, for example that the patient was healed.
+  The files never give a reason, so we settled on a `stop_status` column: stopped, no stop date or bad stop date.
 
 ## Where the AI helped
 
 - 27 Dec: It profiled all 1.9 million rows before the cleaning rules were settled.
 - 27 Dec: It worked out the research answer from the raw files in two ways, SQL and plain Python.
   Both gave 66.
+- 27 Dec: It noticed that 12,773 protein results and 12,773 globulin results carry the wrong unit label.
+- 27 Dec: It checked the cleaned data with separate plain Python: all 161,073 patient and start-date pairs had the
+  same age, and the same 1,249 repeated lines were found.

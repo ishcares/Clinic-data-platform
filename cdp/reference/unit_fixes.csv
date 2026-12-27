@@ -1,0 +1,12 @@
+code,from_unit,min_value,max_value,factor,offset,decimals,reason
+4548-4,mmol/mol,,,0.0915,2.15,1,HbA1c from IFCC mmol/mol to NGSP %
+2339-0,mmol/L,,,18.016,0,1,glucose from mmol/L to mg/dL
+2345-7,mmol/L,,,18.016,0,1,glucose from mmol/L to mg/dL
+1742-6,[iU]/L,,,1,0,2,same unit written another way
+1920-8,[iU]/L,,,1,0,2,same unit written another way
+6768-6,[iU]/L,,,1,0,2,same unit written another way
+33914-3,mL/min,,,1,0,2,this LOINC code is already per 1.73 m2
+10834-0,g/L,,9.99,1,0,2,"labelled g/L, but 2 to 4 is only possible in g/dL"
+10834-0,g/L,10,,0.1,0,2,globulin from g/L to g/dL
+2885-2,g/dL,20,,0.1,0,2,"labelled g/dL, but 60 to 80 is only possible in g/L"
+2885-2,g/L,,,0.1,0,2,protein from g/L to g/dL
