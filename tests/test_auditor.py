@@ -103,9 +103,12 @@ def test_reading_the_log_does_not_change_it(con, database):
     assert first.exit_code == 0 and first.output == second.output
 
 
-def test_web_and_command_line_share_one_memory(con, database):
+def test_page_web_and_command_line_share_one_memory(con, database):
     con.close()
-    assert TestClient(create_app(database)).get("/count", params={"drug": "metformin", "min_age": 18}).status_code == 200
+    web = TestClient(create_app(database))
+    assert web.get("/").status_code == 200
+    assert web.get("/count", params={"drug": "metformin", "min_age": 18}).json() == {"patients": 30}
+    assert web.get("/count", params={"drug": "metformin", "min_age": 23}).json() == {"detail": "Refused"}
     result = CliRunner().invoke(app, ["count", "--drug", "metformin", "--min-age", "23", "--out", str(database)])
     assert result.output == "REFUSED\n"
 

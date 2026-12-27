@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Count patients</title>
+<style>
+  :root { --paper: #f3f8f7; --sheet: #ffffff; --ink: #14302d; --quiet: #4d6a66; --line: #b9d0cb; --scrubs: #0b6e63; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 68rem; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+  h1, h2, .number { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+  h1 { margin: 0; font-size: 2rem; line-height: 1.2; }
+  h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+  p { margin: .25rem 0 0; color: var(--quiet); max-width: 60ch; }
+
+  .desk { display: grid; grid-template-columns: 1.15fr 1fr; margin: 2rem 0 3rem; background: var(--sheet); border: 1px solid var(--line); }
+  form { padding: 1.75rem; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .9rem; }
+  input, select { font: inherit; color: inherit; padding: .3rem .5rem; background: var(--paper); border: 0; border-bottom: 2px solid var(--scrubs); }
+  input { width: 12rem; }
+  input.short { width: 6rem; }
+  input::placeholder { color: var(--quiet); opacity: 1; }
+  button { font: inherit; font-weight: 600; margin-top: .5rem; padding: .6rem 1.4rem; color: #fff; background: var(--scrubs); border: 0; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  .result { display: grid; place-content: center; min-height: 16rem; padding: 1.75rem; text-align: center; border-left: 1px solid var(--line); }
+  .number { font-size: 7rem; line-height: 1; color: var(--ink); }
+  .refused { font-size: 3.25rem; line-height: 1; padding: 1.4rem 2.2rem; color: #fff; background: #000; }
+
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: .6rem .5rem .6rem 0; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  td:last-child, th:last-child { width: 9rem; padding-right: 0; text-align: right; font-weight: 600; overflow-wrap: normal; }
+  .bar { padding: .1rem .5rem; color: #fff; background: #000; }
+
+  @media (max-width: 50rem) {
+    .desk { grid-template-columns: 1fr; }
+    .result { min-height: 12rem; border-left: 0; border-top: 1px solid var(--line); }
+    .refused { font-size: 2.5rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Count patients</h1>
+  <p>Fill in only what you need. You get a count, never a patient record. An answer can be refused to protect patients.</p>
+
+  <div class="desk">
+    <form>
+      <div class="row"><label for="diagnosis">Patients with diagnosis</label> <input id="diagnosis" name="diagnosis" placeholder="SNOMED code"></div>
+      <div class="row"><label for="drug">who took</label> <input id="drug" name="drug" placeholder="drug name"></div>
+      <div class="row"><label for="min_age">and were at least</label> <input id="min_age" name="min_age" class="short" type="number" min="0" placeholder="age"> years old on the start day</div>
+      <div class="row"><label for="lab">with lab test</label> <input id="lab" name="lab" placeholder="LOINC code"></div>
+      <div class="row"><label for="above">above</label> <input id="above" name="above" class="short" type="number" step="any" placeholder="value"> <label for="below">and below</label> <input id="below" name="below" class="short" type="number" step="any" placeholder="value"></div>
+      <div class="row"><label for="lab_timing">tested</label>
+        <select id="lab_timing" name="lab_timing">
+          <option value="any">on any day</option>
+          <option value="before">before the start day</option>
+          <option value="after">after the start day</option>
+        </select></div>
+      <button>Count patients</button>
+      <p>The start day is the first day of the drug or, if no drug is given, of the diagnosis.</p>
+    </form>
+    <div class="result" role="status"><p>Your answer appears here.</p></div>
+  </div>
+
+  <h2>Your questions</h2>
+  <table>
+    <thead><tr><th scope="col">Question</th><th scope="col">Answer</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p>Only this page remembers this list. Reloading clears it.</p>
+</main>
+
+<script>
+  const form = document.querySelector("form"), button = document.querySelector("button");
+  const result = document.querySelector(".result"), list = document.querySelector("tbody");
+
+  // textContent, never innerHTML: what someone types is shown as text and cannot run as code.
+  function element(tag, text, className = "") {
+    const made = document.createElement(tag);
+    made.textContent = text;
+    made.className = className;
+    return made;
+  }
+
+  function show(...parts) { result.replaceChildren(...parts); }
+
+  function remember(settings, answer) {
+    const words = [...settings].map(([name, value]) => `${name.replace("_", " ")} ${value}`).join(", ");
+    const row = element("tr", ""), cell = element("td", "");
+    cell.append(answer);
+    row.append(element("td", words), cell);
+    list.prepend(row);
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const settings = new URLSearchParams();
+    for (const [name, value] of new FormData(form)) {
+      if (value.trim() && !(name === "lab_timing" && value === "any")) settings.append(name, value.trim());
+    }
+    button.disabled = true;
+    try {
+      const response = await fetch(`/count?${settings}`);
+      const body = await response.json();
+      if (response.ok) {
+        show(element("div", body.patients, "number"), element("p", "patients"));
+        remember(settings, `${body.patients} patients`);
+      } else if (response.status === 403) {
+        show(element("div", "REFUSED", "refused"));
+        remember(settings, element("span", "REFUSED", "bar"));
+      } else if (response.status === 422) {
+        show(element("p", `Check the question: ${body.detail.map((problem) => problem.msg.replace("Value error, ", "")).join(". ")}.`));
+      } else {
+        show(element("p", body.detail));
+      }
+    } catch {
+      show(element("p", "The server did not answer. Check that it is running, then ask again."));
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

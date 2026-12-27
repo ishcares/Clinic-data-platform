@@ -25,9 +25,15 @@ def test_unclear_questions_are_refused(web, params):
     assert web.get("/count", params=params).status_code == 422
 
 
-@pytest.mark.parametrize("path", ["/", "/patients", "/labs", "/audit-log", "/private.duckdb"])
+@pytest.mark.parametrize("path", ["/patients", "/labs", "/audit-log", "/private.duckdb"])
 def test_there_is_no_page_that_shows_records(web, path):
     assert web.get(path).status_code == 404
+
+
+def test_page_loads_and_shows_no_data_or_log(web):
+    response = web.get("/")
+    assert response.status_code == 200 and "<form>" in response.text
+    assert "audit" not in response.text.lower() and "http" not in response.text  # nothing is loaded from elsewhere
 
 
 def test_server_does_not_start_without_a_database(tmp_path):
