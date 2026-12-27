@@ -1,0 +1,18 @@
+field,code,name
+diagnosis,44054006,Diabetes
+diagnosis,15777000,Prediabetes
+diagnosis,59621000,Hypertension
+diagnosis,55822004,Hyperlipidemia
+diagnosis,53741008,Coronary heart disease
+diagnosis,49436004,Atrial fibrillation
+diagnosis,230690007,Stroke
+diagnosis,64859006,Osteoporosis
+diagnosis,271737000,Anemia
+lab,4548-4,HbA1c %
+lab,2339-0,Glucose mg/dL
+lab,8480-6,Systolic blood pressure mm[Hg]
+lab,8462-4,Diastolic blood pressure mm[Hg]
+lab,39156-5,Body mass index kg/m2
+lab,2093-3,Total cholesterol mg/dL
+lab,18262-6,LDL cholesterol mg/dL
+lab,718-7,Hemoglobin g/dL

@@ -28,23 +28,30 @@ def ask(con: duckdb.DuckDBPyConnection, question: Question) -> Answer:
 
 def check_and_log(con: duckdb.DuckDBPyConnection, asked_for: str, question: Question, groups: list[set[str]]) -> bool:
     """groups: every group of patients that the answer would reveal. True means refused."""
-    reason = reason_to_refuse(con, groups)
+    reason = reason_to_refuse(con, groups, is_rounded=asked_for == "funnel")
     save_to_log(con, datetime.now(), asked_for, question, reason or ANSWERED, groups)
     return reason is not None
 
 
-def reason_to_refuse(con: duckdb.DuckDBPyConnection, groups: list[set[str]]) -> Optional[str]:
-    if any(len(patients) < SMALLEST_GROUP for patients in groups):
-        return TOO_FEW
+def reason_to_refuse(con: duckdb.DuckDBPyConnection, groups: list[set[str]], is_rounded: bool) -> Optional[str]:
+    if not is_rounded and any(len(patients) < SMALLEST_GROUP for patients in groups):
+        return TOO_FEW  # a funnel hides its small steps instead
     earlier_groups = earlier_answers(con)
     for patients in groups:
-        if patients in earlier_groups:
-            continue  # already revealed, so saying it again gives away nothing new
-        for earlier in earlier_groups:
+        if (patients, False) in earlier_groups or (patients, is_rounded) in earlier_groups:
+            continue  # already revealed at least this exactly, so saying it again gives away nothing new
+        for earlier, earlier_is_rounded in earlier_groups:
             # Compare the patients, not the counts: unrelated groups can have almost the same size.
-            if len(patients ^ earlier) < SMALLEST_GROUP:
-                return TOO_CLOSE
+            if 0 < len(patients ^ earlier) < SMALLEST_GROUP:
+                # Two rounded answers that show the same number do not reveal the difference between them.
+                if not (is_rounded and earlier_is_rounded and rounded(len(patients)) == rounded(len(earlier))):
+                    return TOO_CLOSE
     return None
+
+
+def rounded(count: int) -> Optional[int]:
+    """To the nearest 10, with 5 rounded up. None means too small to show."""
+    return None if count < SMALLEST_GROUP else (count + 5) // 10 * 10
 
 
 def create_log(con: duckdb.DuckDBPyConnection) -> None:
@@ -65,9 +72,11 @@ def read_log(con: duckdb.DuckDBPyConnection, database: str = "private") -> list[
                            order by asked_at""").fetchall()
 
 
-def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[set[str]]:
-    rows = con.execute("select distinct unnest(revealed) from private.query_log where decision = ?", [ANSWERED]).fetchall()
-    return [set(patients) for (patients,) in rows]
+def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[tuple[set[str], bool]]:
+    """Each group already revealed, and whether only its rounded count was shown."""
+    rows = con.execute("""select distinct unnest(revealed), asked_for = 'funnel' from private.query_log
+                          where decision = ?""", [ANSWERED]).fetchall()
+    return [(set(patients), is_rounded) for patients, is_rounded in rows]
 
 
 def save_to_log(con: duckdb.DuckDBPyConnection, asked_at: datetime, asked_for: str, question: Question, decision: str,

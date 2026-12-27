@@ -60,6 +60,26 @@ with `run --question`. Counts under 10 are refused. A refusal never says why, be
 The start day is the first day of the drug or, if no drug is given, of the diagnosis. Age and lab timing are measured
 from that day.
 
+## Plan a study: where do patients drop off?
+
+`funnel` takes the same options as `count` and shows how many patients are left after each rule. On the web page, use
+**Show funnel**.
+
+```powershell
+python -m cdp funnel --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 18
+```
+
+```
+Counts are rounded to the nearest 10
+Diabetes (44054006)                                about 380
++ took metformin                                   about 220   (drop: about 160)  <- biggest drop
++ aged 18+ at start                                about 220   (drop: no change)
++ HbA1c % (4548-4) above 5.7 after the start day   about 70    (drop: about 150)
+```
+
+Use it to adjust the rules, then ask for the exact number once with `count`. Try different rules before you ask for an
+exact count, because after it, funnels that differ by under 10 patients are refused.
+
 ## Summarise a group of patients
 
 `profile` takes the same options as `count` and shows wide bands instead of one number:
@@ -149,11 +169,13 @@ Rows are from the hackathon data.
 | `cdp/privacy.py` | Made-up IDs and date shifting |
 | `cdp/question.py` | Finds the patients who match a question |
 | `cdp/guard.py` | Refuses counts under 10, and questions that reveal a small group when combined |
+| `cdp/funnel.py` | The rounded steps of a funnel, and what to hide |
+| `cdp/names.py` | Readable names for common codes |
 | `cdp/profile.py` | The bands of a profile, and which ones to suppress |
 | `cdp/api.py`, `page.html` | The web API and the web page |
 | `cdp/database.py` | Opens the private database |
 | `cdp/pipeline.py` | Runs the steps in order |
-| `cdp/reference/` | Lab units, unit conversions, lab bands and drug names |
+| `cdp/reference/` | Lab units, unit conversions, lab bands, code names and drug names |
 
 See [DESIGN.md](DESIGN.md) for the design and its limits, and [AI_LOG.md](AI_LOG.md) for how AI was used.
 

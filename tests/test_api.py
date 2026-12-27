@@ -1,5 +1,4 @@
 import csv
-import re
 from pathlib import Path
 
 import pytest
@@ -50,9 +49,8 @@ def test_load_example_gives_the_settings_from_the_question_file_and_no_answer(we
 
 def test_lab_names_on_the_page_show_the_unit_the_data_is_cleaned_to(web):
     units = {row["code"]: row["unit"] for row in csv.DictReader(LAB_UNITS.open(encoding="utf-8"))}
-    labs = web.get("/").text.split('<datalist id="labs">')[1].split("</datalist>")[0]
-    options = re.findall(r'<option value="(.+?)">(.+?)</option>', labs)
-    assert len(options) == 8 and all(name.endswith(f" {units[code]}") for code, name in options)
+    labs = web.get("/names").json()["lab"]
+    assert len(labs) == 8 and all(name.endswith(f" {units[code]}") for code, name in labs.items())
 
 
 @pytest.mark.parametrize("params, message", [

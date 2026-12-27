@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Count patients</title>
 <style>
-  :root { --paper: #f3f8f7; --sheet: #ffffff; --ink: #14302d; --quiet: #4d6a66; --line: #b9d0cb; --scrubs: #0b6e63; }
+  :root { --paper: #f3f8f7; --sheet: #ffffff; --ink: #14302d; --quiet: #4d6a66; --line: #b9d0cb; --scrubs: #0b6e63; --drop: #a3340f; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.5 "Segoe UI", system-ui, sans-serif; }
   main { max-width: 68rem; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
@@ -30,6 +30,14 @@
   .result { display: grid; place-content: center; min-height: 16rem; padding: 1.75rem; text-align: center; border-left: 1px solid var(--line); }
   .number { font-size: 7rem; line-height: 1; color: var(--ink); }
   .refused { font-size: 3.25rem; line-height: 1; padding: 1.4rem 2.2rem; color: #fff; background: #000; }
+
+  .funnel { margin: 0; padding: 0; list-style: none; text-align: left; }
+  .funnel li { margin-bottom: 1.1rem; }
+  .funnel p { margin: 0; font-size: .9375rem; }
+  .track { height: 1.1rem; margin: .2rem 0; background: var(--paper); }
+  .track div { height: 100%; background: var(--scrubs); }
+  .biggest .track div { background: var(--drop); }
+  .funnel .biggest p:last-child { color: var(--drop); font-weight: 600; }
 
   table { width: 100%; border-collapse: collapse; }
   td, th { padding: .6rem .5rem .6rem 0; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -61,30 +69,15 @@
           <option value="before">before the start day</option>
           <option value="after">after the start day</option>
         </select></div>
-      <div class="row"><button>Count patients</button> <button type="button" class="plain">Load example</button></div>
+      <div class="row">
+        <button value="count">Count patients</button>
+        <button value="funnel">Show funnel</button>
+        <button type="button" class="plain">Load example</button>
+      </div>
       <p>The start day is the first day of the drug or, if no drug is given, of the diagnosis.</p>
-      <!-- Only suggestions, and the same for any data. Any other code can be typed in. -->
-      <datalist id="diagnoses">
-        <option value="44054006">Diabetes</option>
-        <option value="15777000">Prediabetes</option>
-        <option value="59621000">Hypertension</option>
-        <option value="55822004">Hyperlipidemia</option>
-        <option value="53741008">Coronary heart disease</option>
-        <option value="49436004">Atrial fibrillation</option>
-        <option value="230690007">Stroke</option>
-        <option value="64859006">Osteoporosis</option>
-        <option value="271737000">Anemia</option>
-      </datalist>
-      <datalist id="labs">
-        <option value="4548-4">HbA1c %</option>
-        <option value="2339-0">Glucose mg/dL</option>
-        <option value="8480-6">Systolic blood pressure mm[Hg]</option>
-        <option value="8462-4">Diastolic blood pressure mm[Hg]</option>
-        <option value="39156-5">Body mass index kg/m2</option>
-        <option value="2093-3">Total cholesterol mg/dL</option>
-        <option value="18262-6">LDL cholesterol mg/dL</option>
-        <option value="718-7">Hemoglobin g/dL</option>
-      </datalist>
+      <!-- Filled from /names. Only suggestions: any other code can be typed in. -->
+      <datalist id="diagnoses"></datalist>
+      <datalist id="labs"></datalist>
     </form>
     <div class="result" role="status"><p>Your answer appears here.</p></div>
   </div>
@@ -98,7 +91,7 @@
 </main>
 
 <script>
-  const form = document.querySelector("form"), button = document.querySelector("button");
+  const form = document.querySelector("form"), buttons = document.querySelectorAll("button[value]");
   const result = document.querySelector(".result"), list = document.querySelector("tbody");
 
   // textContent, never innerHTML: what someone types is shown as text and cannot run as code.
@@ -143,6 +136,50 @@
     list.prepend(row);
   }
 
+  // One bar per rule. The server sends only rounded numbers, so there is nothing exact to find in the page.
+  function funnelRows(steps) {
+    const rows = element("ol", "", "funnel"), widest = steps[0].about ?? 1;
+    for (const step of steps) {
+      const row = element("li", "", step.biggest_drop ? "biggest" : "");
+      const track = element("div", "", "track"), bar = element("div", "");
+      bar.style.width = `${100 * (step.about ?? 0) / widest}%`;
+      track.append(bar);
+      row.append(element("strong", step.rule), track, element("p", `${step.patients}${step.about === null ? "" : " patients"}`));
+      if (step.drop) row.append(element("p", `Drop: ${step.drop}${step.biggest_drop ? " (biggest drop)" : ""}`));
+      rows.append(row);
+    }
+    return rows;
+  }
+
+  function showAnswer(settings, kind, body) {
+    if (kind === "funnel") {
+      show(funnelRows(body), element("p", "Rounded to the nearest 10."));
+      remember(settings, "Funnel");
+    } else {
+      show(element("div", body.patients, "number"), element("p", "patients"));
+      remember(settings, `${body.patients} patients`);
+    }
+  }
+
+  function showRefusal(settings, kind, body) {
+    if (kind === "funnel") {
+      show(element("p", body.detail));
+      remember(settings, "Not shared");
+    } else {
+      show(element("div", "REFUSED", "refused"));
+      remember(settings, element("span", "REFUSED", "bar"));
+    }
+  }
+
+  async function loadNames() {
+    const names = await (await fetch("/names")).json();
+    for (const [field, codes] of Object.entries(names)) {
+      for (const [code, name] of Object.entries(codes)) form.elements[field].list.append(new Option(name, code));
+    }
+    showNames();
+  }
+
+  loadNames();
   form.addEventListener("input", showNames);
 
   document.querySelector(".plain").addEventListener("click", async () => {
@@ -159,16 +196,15 @@
     for (const [name, value] of new FormData(form)) {
       if (value.trim() && !(name === "lab_timing" && value === "any")) settings.append(name, value.trim());
     }
-    button.disabled = true;
+    const kind = event.submitter?.value || "count";
+    for (const button of buttons) button.disabled = true;
     try {
-      const response = await fetch(`/count?${settings}`);
+      const response = await fetch(`/${kind}?${settings}`);
       const body = await response.json();
       if (response.ok) {
-        show(element("div", body.patients, "number"), element("p", "patients"));
-        remember(settings, `${body.patients} patients`);
+        showAnswer(settings, kind, body);
       } else if (response.status === 403) {
-        show(element("div", "REFUSED", "refused"));
-        remember(settings, element("span", "REFUSED", "bar"));
+        showRefusal(settings, kind, body);
       } else if (response.status === 422) {
         show(element("p", `${body.detail.map(inPlainWords).join(". ")}.`));
       } else {
@@ -177,7 +213,7 @@
     } catch {
       show(element("p", "The server did not answer. Check that it is running, then ask again."));
     } finally {
-      button.disabled = false;
+      for (const button of buttons) button.disabled = false;
     }
   });
 </script>

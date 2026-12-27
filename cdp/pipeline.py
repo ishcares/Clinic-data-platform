@@ -4,6 +4,7 @@ from pathlib import Path
 import duckdb
 
 from cdp.database import DATABASE, attach
+from cdp.funnel import funnel_groups
 from cdp.guard import ANSWERED, create_log, has_log, read_log, save_to_log
 from cdp.ingest import load_folder
 from cdp.normalize import normalize
@@ -66,6 +67,13 @@ def copy_log(con: duckdb.DuckDBPyConnection, previous: str) -> None:
     for asked_at, asked_for, settings, decision in read_log(con, previous):
         question = Question.model_validate_json(settings)
         if decision == ANSWERED and (asked_for, settings) not in revealed:
-            _, profile_groups = build_profile(con, question) if asked_for == "profile" else (None, [])
-            revealed[asked_for, settings] = profile_groups or [matching_patients(con, question, schema="private")]
+            revealed[asked_for, settings] = groups_behind(con, asked_for, question)
         save_to_log(con, asked_at, asked_for, question, decision, revealed.get((asked_for, settings), []))
+
+
+def groups_behind(con: duckdb.DuckDBPyConnection, asked_for: str, question: Question) -> list[set[str]]:
+    if asked_for == "funnel":
+        return funnel_groups(con, question)
+    if asked_for == "profile":
+        return build_profile(con, question)[1]
+    return [matching_patients(con, question, schema="private")]

@@ -10,6 +10,7 @@ import typer
 from pydantic import ValidationError
 
 from cdp.database import open_database
+from cdp.funnel import NOT_SHARED, Step, ask_funnel
 from cdp.guard import ANSWERED, Answer, ask, read_log
 from cdp.ingest import BadFolder
 from cdp.pipeline import AnswerChanged, run_pipeline
@@ -67,6 +68,16 @@ def profile(diagnosis: Diagnosis = None, drug: Drug = None, lab: Lab = None, abo
         asked = ProfileQuestion(diagnosis=diagnosis, drug=drug, lab=lab, above=above, below=below,
                                 lab_timing=lab_timing, min_age=min_age)
         show_profile(ask_profile(out, asked))
+
+
+@app.command()
+def funnel(diagnosis: Diagnosis = None, drug: Drug = None, lab: Lab = None, above: Above = None, below: Below = None,
+           lab_timing: LabTiming = "any", min_age: MinAge = None, out: Out = Path("output")):
+    """Show where patients drop off, in rounded counts. Takes the same options as count."""
+    with clear_errors():
+        asked = Question(diagnosis=diagnosis, drug=drug, lab=lab, above=above, below=below,
+                         lab_timing=lab_timing, min_age=min_age)
+        show_funnel(ask_funnel(out, asked))
 
 
 @app.command()
@@ -146,6 +157,18 @@ def show_profile(profile: Optional[Profile]) -> None:
         show_bands("Highest matching lab value after the start day", profile.highest_lab_value)
     if profile.median_years_to_first_lab is not None:
         typer.echo(f"Median years from the start day to the first matching lab test: {profile.median_years_to_first_lab}")
+
+
+def show_funnel(steps: Optional[list[Step]]) -> None:
+    if steps is None:
+        typer.echo(NOT_SHARED)
+        return
+    typer.echo("Counts are rounded to the nearest 10")
+    width = max(len(step.rule) for step in steps)
+    for step in steps:
+        drop = f"   (drop: {step.drop})" if step.drop else ""
+        mark = "  <- biggest drop" if step.biggest_drop else ""
+        typer.echo(f"{step.rule:{width}}   {step.patients:9}{drop}{mark}")
 
 
 def show_bands(title: str, bands: BandCounts) -> None:

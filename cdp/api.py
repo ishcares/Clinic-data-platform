@@ -8,7 +8,9 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from cdp.database import open_database
+from cdp.funnel import NOT_SHARED, Step, ask_funnel
 from cdp.guard import ask
+from cdp.names import load_names
 from cdp.profile import Profile, ProfileQuestion, ask_profile
 from cdp.question import DEFAULT_QUESTION, Question, load_question
 
@@ -29,6 +31,11 @@ def create_app(out: Path) -> FastAPI:
         """The research question's settings, for the "Load example" button. Not an answer."""
         return load_question(DEFAULT_QUESTION)
 
+    @app.get("/names", include_in_schema=False)
+    def names() -> dict[str, dict[str, str]]:
+        """Names for common codes, for the suggestions on the page."""
+        return load_names()
+
     @app.get("/count")
     def count(question: Annotated[Question, Query()]) -> dict[str, int]:
         """Count the patients who match every setting you fill in. The answer may be refused, to protect patients."""
@@ -46,6 +53,15 @@ def create_app(out: Path) -> FastAPI:
         if found is None:
             raise HTTPException(status_code=403, detail="Refused")
         return found
+
+    @app.get("/funnel")
+    def funnel(question: Annotated[Question, Query()]) -> list[Step]:
+        """Show where patients drop off: one step per rule, rounded to the nearest 10. Small steps are hidden."""
+        with one_at_a_time:
+            steps = ask_funnel(out, question)
+        if steps is None:
+            raise HTTPException(status_code=403, detail=NOT_SHARED)
+        return steps
 
     @app.exception_handler(duckdb.IOException)
     def database_busy(request: Request, error: duckdb.IOException) -> JSONResponse:

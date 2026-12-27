@@ -27,7 +27,18 @@ the earlier questions again, because a new key changes every made-up ID.
 A refusal never says why, because the reason is a clue. The hospital sees the reasons with `audit-log`, which is not on
 the web, and decides what to tell a researcher.
 
-## Version 2: cohort profile
+## Feasibility funnel
+
+A researcher planning a study needs to know "is it enough?", not an exact number. `funnel` shows the count after each
+rule, rounded to the nearest 10, and marks the biggest drop. Exact counts are only for the final question.
+
+- Rounding lets researchers explore. Groups of 96 and 100 both show "about 100", so both are answered and nothing reveals
+  the 4. Two exact counts that close would be refused.
+- The auditor still refuses if the rounded numbers would differ (94 and 96 patients), or if an exact count is that close.
+- Steps and drops of 1 to 9 are hidden. Other drops are worked out from the rounded counts on the screen, because
+  rounding the real drop separately would be an extra clue.
+
+## Cohort profile
 
 `profile` summarises a group in wide bands: age, gender and highest lab value, plus the median years to the first
 matching lab test.
@@ -44,7 +55,9 @@ matching lab test.
 
 - Three or more questions can still be combined, and someone who knows the rules can guess why a question was refused. A
   real system would also limit questions per researcher and add small random changes.
-- A profile shows an empty band as 0, while a count of 0 is refused. More bands also mean more refusals later.
+- A profile shows an empty band as 0, and a funnel tells "no change" from a small drop, while a count of 0 is refused.
+- Every funnel step and profile band is remembered, so they can cause refusals later. If the last rule of a funnel removes
+  1 to 9 patients, its exact count is refused.
 - Everyone shares one auditor memory, and deleting the output folder clears it. There are no logins, and the log does not
   say who asked. So only the hospital should have that folder.
 - The private database is not anonymous: gender, race, shifted dates and rare diagnoses remain. Researchers should get

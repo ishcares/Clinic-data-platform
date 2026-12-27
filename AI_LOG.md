@@ -52,6 +52,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: I wrote the rules for version 2, the cohort profile: the bands, the suppression, and that the auditor must
   check it like any other question.
 - 27 Dec: I asked for names next to the codes, a "Load example" button and plain English messages on the web page.
+- 27 Dec: I designed the feasibility funnel to help researchers, with rounded counts, a friendly refusal and the biggest
+  drop marked.
 
 ## Where the AI helped
 
@@ -75,3 +77,7 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: It noticed that the bands of a profile can be combined with a later count, so the auditor remembers them too.
 - 27 Dec: It planted 12 bugs in the profile and the auditor. The tests caught 10 at first, and all 12 after two tests were
   added.
+- 27 Dec: It checked my funnel rules against the real counts before building. My example marked HbA1c as the biggest drop,
+  but metformin loses more (167 against 149). My rule for 96 and 100 patients also clashed with the auditor, so the
+  auditor now compares two rounded answers by the number they show.
+- 27 Dec: It planted 12 bugs in the funnel. The tests caught 9 at first, and all 12 after more tests were added.
