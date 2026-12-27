@@ -34,6 +34,9 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   The files never give a reason, so we settled on a `stop_status` column: stopped, no stop date or bad stop date.
 - 27 Dec: I held back the AI's extra ideas until the required steps are finished and pushed, and moved the unit
   finding into the normal rules report instead of making it a separate feature.
+- 27 Dec: Before going further, I asked for the patient count after each condition: 382 with diabetes, 215 also on
+  metformin, 215 aged 18 or over, 66 with a high HbA1c on a later day. The AI pulled out the records of two patients,
+  and I decided by hand whether each one counts and which test decides it. Both matched the pipeline.
 
 ## Where the AI helped
 
