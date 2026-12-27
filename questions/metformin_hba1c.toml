@@ -1,0 +1,7 @@
+text = "Patients aged 18 or over when they started metformin, with type 2 diabetes, with an HbA1c above 5.7% on a later day"
+diagnosis = "44054006"   # SNOMED: Diabetes
+drug = "metformin"
+lab = "4548-4"           # LOINC: HbA1c, in %
+above = 5.7
+lab_timing = "after"     # on a later day than the first metformin day
+min_age = 18
