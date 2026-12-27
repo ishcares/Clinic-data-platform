@@ -91,3 +91,5 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   test, and the SSN reached the output, because only descriptions were checked. Every copied text column is checked now.
 - 28 Dec: It also found that no test covered death dates or the stop dates of conditions. The code shifted them correctly,
   and there is a test for every date column now.
+- 28 Dec: It pointed out that ages of 90 and over were still exact, which HIPAA Safe Harbor does not allow. I decided to
+  group them as 90+. It then found that an age and a later record can still show such an age, which is listed as a limit.

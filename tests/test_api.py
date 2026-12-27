@@ -59,6 +59,7 @@ def test_lab_names_on_the_page_show_the_unit_the_data_is_cleaned_to(web):
     ({"drug": "metformin", "above": 5.7}, "A lab value or a test day needs a lab test. Fill in the lab test too"),
     ({"lab": "4548-4", "above": 5.7, "below": 5.0}, "'Above' must be smaller than 'below'"),
     ({"lab": "4548-4", "above": 5.7, "below": 5.7}, "'Above' must be smaller than 'below'"),
+    ({"drug": "metformin", "min_age": 91}, "Ages 90 and over are grouped to protect privacy, so ask for 90 or less"),
     ({"lab": "4548-4", "min_age": 18},
      "An age or a test day is measured from the start day. Fill in a drug or a diagnosis too")])
 def test_messages_are_in_plain_english(web, params, message):

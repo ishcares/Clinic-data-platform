@@ -7,6 +7,7 @@ import duckdb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+OLDEST_AGE = 90  # the private data shows every age from 90 up as 90, which means "90 or over"
 DEFAULT_QUESTION = Path(__file__).parent.parent / "questions" / "metformin_hba1c.toml"
 
 
@@ -32,6 +33,8 @@ class Question(BaseModel):
             raise ValueError("A lab value or a test day needs a lab test. Fill in the lab test too")
         if self.above is not None and self.below is not None and self.above >= self.below:
             raise ValueError("'Above' must be smaller than 'below'")
+        if self.min_age is not None and self.min_age > OLDEST_AGE:
+            raise ValueError(f"Ages {OLDEST_AGE} and over are grouped to protect privacy, so ask for {OLDEST_AGE} or less")
         if (self.lab_timing != "any" or self.min_age is not None) and not (self.drug or self.diagnosis):
             raise ValueError("An age or a test day is measured from the start day. Fill in a drug or a diagnosis too")
         return self

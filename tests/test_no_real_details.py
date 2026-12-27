@@ -47,6 +47,15 @@ def test_outputs_have_only_the_expected_columns(run):
     assert dict(columns) == EXPECTED_COLUMNS
 
 
+def test_no_output_shows_an_age_over_90(run):
+    """90 means "90 or over". A birth date must not show such an age either, at death or today."""
+    with open_database(run[1]) as con:
+        assert con.execute("""select count(*) from (select age_at_start from private.diagnoses
+                              union all select age_at_start from private.drugs) where age_at_start > 90""").fetchone() == (0,)
+        assert con.execute("""select count(*) from private.patients
+                              where birth_date + interval 90 year <= coalesce(death_date, current_date)""").fetchone() == (0,)
+
+
 def test_the_search_does_find_a_leak(tmp_path):
     run_pipeline(BAD_INPUTS, tmp_path, load_question(DEFAULT_QUESTION), KEY)
     patients = (BAD_INPUTS / "patients.csv").read_text(encoding="utf-8").splitlines()

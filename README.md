@@ -237,6 +237,8 @@ Rows are from the hackathon data.
 | Correct mislabelled globulin units | 12,773 | 2 to 4 is only possible in g/dL, but the label says g/L |
 | Use one name for the same unit | 14,670 | For example `[iU]/L` and `U/L` |
 | Leave normal blanks blank | 87,657 values | A blank stop or death date can be correct, and a guess would invent medical facts |
+| Group ages 90 and over as 90+ | 45,411 | Such ages are rare enough to identify someone (HIPAA Safe Harbor). They are saved as 90 |
+| Leave out birth dates that show an age of 90 or over | 678 | Otherwise the age could be worked out |
 | Remove unreadable lines, impossible dates, unknown patients, records before birth, blank required values, text that names the patient, values that are not numbers, wrong units and impossible values | 0 | None in this data. The attacks above test most of them |
 
 ## Where things are

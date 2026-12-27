@@ -1,4 +1,5 @@
 import re
+from datetime import date, timedelta
 
 import duckdb
 import pytest
@@ -65,6 +66,43 @@ def test_every_date_of_a_patient_moves_by_the_same_days(tmp_path):
         for (table, column), real_date in real_dates.items():
             moved = dict(con.execute(f"select patient_id, ?::date - {column} from private.{table}", [real_date]).fetchall())
             assert moved == {made_up_id(KEY, i): shift_days(KEY, i) for i in IDS}
+
+
+def test_ages_90_and_over_are_grouped(tmp_path):
+    today = date.today()
+    people = {  # ID: birth date, death date, whether the birth date must be hidden
+        "alive-92": (f"{today.year - 93}-01-01", "", True),
+        "alive-85": (f"{today.year - 85}-01-01", "", False),
+        "died-on-90th-birthday": ("1920-05-01", "2010-05-01", True),
+        "died-at-89": ("1920-05-01", "2010-04-20", False),
+        "died-long-ago": ("1910-05-01", "1980-05-01", False),
+    }
+    folder = write_folder(tmp_path / "data", patients=[patient(i, birth=b, death=d) for i, (b, d, _) in people.items()],
+                          conditions=[condition("alive-92", start="1980-01-01"), condition("alive-92", start=str(today))],
+                          medications=[drug("alive-92", start=f"{today}T00:00:00Z")])
+    run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
+    with open_database(tmp_path / "out") as con:
+        birth_dates = dict(con.execute("select patient_id, birth_date from private.patients").fetchall())
+        ages = con.execute("select max(age_at_start) from private.diagnoses union all "
+                           "select max(age_at_start) from private.drugs").fetchall()
+        assert len(matching_patients(con, Question(drug="metformin", min_age=90), schema="private")) == 1
+    assert {i: birth_dates[made_up_id(KEY, i)] is None for i in people} == {i: hide for i, (_, _, hide) in people.items()}
+    assert ages == [(90,), (90,)]
+    report = (tmp_path / "out" / "rule_report.csv").read_text()
+    assert 'patients.csv,"birth date hidden, age 90 or over",changed,2' in report
+    assert "conditions.csv,age 90 or over grouped as 90+,changed,1" in report
+    assert "medications.csv,age 90 or over grouped as 90+,changed,1" in report
+
+
+def test_birth_date_is_hidden_when_shifting_makes_a_patient_look_90(tmp_path):
+    today = date.today()
+    ids = [f"{number:04}" for number in range(50)]
+    folder = write_folder(tmp_path / "data", patients=[patient(i, birth=str(date(today.year - 90, today.month, 1)
+                                                                            + timedelta(days=60))) for i in ids])
+    run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
+    with open_database(tmp_path / "out") as con:
+        left = {row[0] for row in con.execute("select patient_id from private.patients where birth_date is not null").fetchall()}
+    assert left and all(shift_days(KEY, i) < 62 for i in ids if made_up_id(KEY, i) in left)
 
 
 @pytest.mark.parametrize("birth, counts", [("1992-03-01", True), ("1992-03-02", False)])

@@ -60,7 +60,7 @@
     <form>
       <div class="row"><label for="diagnosis">Patients with diagnosis</label> <input id="diagnosis" name="diagnosis" placeholder="SNOMED code" list="diagnoses" autocomplete="off"> <output for="diagnosis"></output></div>
       <div class="row"><label for="drug">who took</label> <input id="drug" name="drug" placeholder="drug name"></div>
-      <div class="row"><label for="min_age">and were at least</label> <input id="min_age" name="min_age" class="short" type="number" min="0" placeholder="age"> years old on the start day</div>
+      <div class="row"><label for="min_age">and were at least</label> <input id="min_age" name="min_age" class="short" type="number" min="0" max="90" placeholder="age"> years old on the start day</div>
       <div class="row"><label for="lab">with lab test</label> <input id="lab" name="lab" placeholder="LOINC code" list="labs" autocomplete="off"> <output for="lab"></output></div>
       <div class="row"><label for="above">above</label> <input id="above" name="above" class="short" type="number" step="any" placeholder="value"> <label for="below">and below</label> <input id="below" name="below" class="short" type="number" step="any" placeholder="value"></div>
       <div class="row"><label for="lab_timing">tested</label>

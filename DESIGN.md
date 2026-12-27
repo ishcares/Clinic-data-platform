@@ -12,6 +12,8 @@
   patient.
 - **Dates move back 1 to 365 days, the same for all of a patient's dates.** Age is saved first, because a leap day can
   change it. Each run checks that the same patients match before and after.
+- **Ages 90 and over are grouped as 90+**, as in HIPAA Safe Harbor, because very old people are easy to recognise. Their
+  age is saved as 90 and their birth date is left out, so a question can ask for 90 or over but not 95 or over.
 - **A question is a settings file.** Drug, diagnosis, lab, limits, age and timing can change without new code.
 
 ## Our own feature: the query auditor
@@ -60,8 +62,10 @@ matching lab test.
   1 to 9 patients, its exact count is refused.
 - Everyone shares one auditor memory. `audit-reset` (for demos, and logged) or deleting the output folder clears it. There are no logins, and the log does not
   say who asked. So only the hospital should have that folder.
-- The private database is not anonymous: gender, race, shifted dates and rare diagnoses remain. Researchers should get
-  answers, not the file.
+- The private database is not anonymous: gender, race, shifted dates and rare diagnoses remain. Someone with the file could
+  still work out an age over 90, from "85 at the start" and a record 8 years later. Researchers should get answers, not
+  the file.
+- It follows the 90+ rule of Safe Harbor, not all of Safe Harbor, which also removes exact dates.
 - Only `YYYY-MM-DD` dates are accepted. Possible ranges are set only for HbA1c and glucose, and lab bands only for HbA1c.
   Brand names are translated only for the brands in this data.
 - 2,222 records dated after the patient's death are kept. Most are death certificates and yearly scores.
