@@ -45,6 +45,7 @@ def test_page_loads_and_shows_no_data_or_log(web):
 def test_load_example_gives_the_settings_from_the_question_file_and_no_answer(web):
     example = web.get("/example").json()
     assert Question(**example) == load_question(DEFAULT_QUESTION) and "patients" not in example
+    assert example["text"]  # the page shows this, so a click always changes something
 
 
 def test_lab_names_on_the_page_show_the_unit_the_data_is_cleaned_to(web):

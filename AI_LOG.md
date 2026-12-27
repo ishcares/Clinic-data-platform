@@ -24,6 +24,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   new databases. It now asks for a new pipeline run.
 - 28 Dec: While testing the page, I saw a refusal next to the example question. It was the answer to my previous question,
   which the page had left on the screen. The page now clears an old answer when the question changes.
+- 28 Dec: While testing, I clicked "Load example" and saw nothing happen, because the boxes already had the same values.
+  The page now says what it loaded and what to click next.
 
 ## What I changed or rejected
 

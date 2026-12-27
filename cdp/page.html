@@ -94,6 +94,8 @@
   const form = document.querySelector("form"), buttons = document.querySelectorAll("button[value]");
   const result = document.querySelector(".result"), list = document.querySelector("tbody");
 
+  const NO_SERVER = "The server did not answer. Check that it is running, then try again.";
+
   // textContent, never innerHTML: what someone types is shown as text and cannot run as code.
   function element(tag, text, className = "") {
     const made = document.createElement(tag);
@@ -189,11 +191,19 @@
   form.addEventListener("input", questionChanged);
 
   document.querySelector(".plain").addEventListener("click", async () => {
-    const example = await (await fetch("/example")).json();
+    let example;
+    try {
+      example = await (await fetch("/example")).json();
+    } catch {
+      show(element("p", NO_SERVER));
+      return;
+    }
     for (const field of form.elements) {
       if (field.name) field.value = example[field.name] ?? "";
     }
-    questionChanged();
+    showNames();
+    show(element("strong", "Example loaded"), element("p", `${example.text}.`),
+         element("p", "Now click Count patients or Show funnel."));
   });
 
   form.addEventListener("submit", async (event) => {
@@ -217,7 +227,7 @@
         show(element("p", body.detail));
       }
     } catch {
-      show(element("p", "The server did not answer. Check that it is running, then ask again."));
+      show(element("p", NO_SERVER));
     } finally {
       for (const button of buttons) button.disabled = false;
     }
