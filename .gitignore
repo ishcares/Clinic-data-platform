@@ -1,0 +1,9 @@
+# Data and pipeline output never go in the repo
+output/
+*.duckdb
+*.duckdb.*
+coherent-clinical-data-csv/
+.env
+.venv/
+__pycache__/
+.pytest_cache/
