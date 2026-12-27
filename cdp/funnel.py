@@ -55,7 +55,8 @@ def funnel_groups(con: duckdb.DuckDBPyConnection, question: Question) -> list[se
     settings, groups = {}, []
     for _, rule in split_into_rules(question):
         settings |= rule
-        groups.append(matching_patients(con, Question(**settings), schema="private"))
+        # Not checked again: a question from an old log must still work if the checks get stricter.
+        groups.append(matching_patients(con, Question.model_construct(**settings), schema="private"))
     return groups
 
 

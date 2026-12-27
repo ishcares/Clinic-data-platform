@@ -130,7 +130,7 @@ def stop(message: str) -> None:
 
 
 def explain(error: ValidationError) -> str:
-    return "; ".join(f"{' '.join(str(part) for part in e['loc'])} {e['msg']}".strip() for e in error.errors())
+    return "; ".join(f"{' '.join(str(part) for part in e['loc'])} {e['msg'].removeprefix('Value error, ')}".strip() for e in error.errors())
 
 
 def settings_in_words(question: str) -> str:

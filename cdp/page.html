@@ -180,14 +180,20 @@
   }
 
   loadNames();
-  form.addEventListener("input", showNames);
+  // An old answer next to a changed question would look like the answer to the new one.
+  function questionChanged() {
+    showNames();
+    show(element("p", "Your answer appears here."));
+  }
+
+  form.addEventListener("input", questionChanged);
 
   document.querySelector(".plain").addEventListener("click", async () => {
     const example = await (await fetch("/example")).json();
     for (const field of form.elements) {
       if (field.name) field.value = example[field.name] ?? "";
     }
-    showNames();
+    questionChanged();
   });
 
   form.addEventListener("submit", async (event) => {

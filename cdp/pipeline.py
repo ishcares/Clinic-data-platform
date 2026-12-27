@@ -1,4 +1,5 @@
 """Runs the steps in order. Only the private database and the two reports are written to disk."""
+import json
 from pathlib import Path
 
 import duckdb
@@ -65,7 +66,7 @@ def copy_log(con: duckdb.DuckDBPyConnection, previous: str) -> None:
     """
     revealed = {}
     for asked_at, asked_for, settings, decision in read_log(con, previous):
-        question = Question.model_validate_json(settings)
+        question = Question.model_construct(**json.loads(settings))  # not checked again, see funnel_groups
         if decision == ANSWERED and (asked_for, settings) not in revealed:
             revealed[asked_for, settings] = groups_behind(con, asked_for, question)
         save_to_log(con, asked_at, asked_for, question, decision, revealed.get((asked_for, settings), []))

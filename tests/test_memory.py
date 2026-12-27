@@ -53,6 +53,19 @@ def test_log_from_before_profiles_is_still_remembered(first_run):
         assert ask(con, OVER_22).refused
 
 
+@pytest.mark.parametrize("asked_for", ["count", "funnel", "profile"])
+@pytest.mark.parametrize("decision", ["answered", TOO_CLOSE])
+def test_old_question_that_is_no_longer_allowed_does_not_stop_a_new_run(first_run, asked_for, decision):
+    data, out = first_run
+    with open_database(out) as con:
+        con.execute("insert into private.query_log values (now()::timestamp, ?, ?, ?, [])",
+                    [asked_for, '{"drug": "metformin", "lab": "4548-4", "above": 5.7, "below": 5.0}', decision])
+        before = len(read_log(con))
+    run_pipeline(data, out, ADULTS, KEY)
+    with open_database(out) as con:
+        assert len(read_log(con)) == before and ask(con, OVER_22).refused
+
+
 def test_attack_through_the_run_command_is_refused(first_run, tmp_path, monkeypatch):
     data, out = first_run
     monkeypatch.setenv("CDP_SECRET_KEY", OTHER_KEY.decode())

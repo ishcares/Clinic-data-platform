@@ -22,6 +22,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   nothing: the test still passed when the bug was put back. It now uses a birthday where shifting does matter.
 - 27 Dec: After adding the auditor, it crashed on a database made before the auditor existed. The AI had tested only
   new databases. It now asks for a new pipeline run.
+- 28 Dec: While testing the page, I saw a refusal next to the example question. It was the answer to my previous question,
+  which the page had left on the screen. The page now clears an old answer when the question changes.
 
 ## What I changed or rejected
 
