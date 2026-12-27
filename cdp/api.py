@@ -13,7 +13,7 @@ from cdp.question import Question
 def create_app(out: Path) -> FastAPI:
     open_database(out).close()  # stop now, not at the first question, if there is no database
     app = FastAPI(title="Mini Clinical Data Platform")
-    one_at_a_time = Lock()
+    one_at_a_time = Lock()  # two questions at once could each miss the other in the log
 
     @app.get("/count")
     def count(question: Annotated[Question, Query()]) -> dict[str, int]:

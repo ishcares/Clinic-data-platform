@@ -3,6 +3,7 @@ from pathlib import Path
 
 import duckdb
 
+from cdp.guard import create_log
 from cdp.ingest import load_folder
 from cdp.normalize import normalize
 from cdp.privacy import build_private_tables
@@ -28,6 +29,7 @@ def run_pipeline(data: Path, out: Path, question: Question, key: bytes) -> None:
         build_private_tables(con, key)
         check_same_patients(con, question)
         save_reports(con, out)
+        create_log(con)
         con.execute("detach private")
     finally:
         con.close()
@@ -54,9 +56,11 @@ def open_database(out: Path) -> duckdb.DuckDBPyConnection:
     if not path.is_file():
         raise FileNotFoundError(f"{path} not found. Run the pipeline first")
     con = duckdb.connect()
-    attach(con, path, "(read_only)")
+    attach(con, path)
+    if not con.execute("select 1 from duckdb_tables() where database_name = 'private' and table_name = 'query_log'").fetchone():
+        raise FileNotFoundError(f"{path} was made by an older version. Run the pipeline again")
     return con
 
 
-def attach(con: duckdb.DuckDBPyConnection, path: Path, options: str = "") -> None:
-    con.execute(f"attach '{str(path).replace(chr(39), chr(39) * 2)}' as private {options}")
+def attach(con: duckdb.DuckDBPyConnection, path: Path) -> None:
+    con.execute(f"attach '{str(path).replace(chr(39), chr(39) * 2)}' as private")

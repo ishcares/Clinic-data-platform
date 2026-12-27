@@ -33,6 +33,13 @@ def test_wildcards_and_sql_in_a_drug_name_match_nobody(out, drug_name):
     assert ask(open_database(out), Question(drug=drug_name)).refused
 
 
+def test_database_without_a_question_log_is_not_used(out):
+    with open_database(out) as con:
+        con.execute("drop table private.query_log")
+    result = CliRunner().invoke(app, ["count", "--drug", "metformin", "--out", str(out)])
+    assert result.exit_code == 1 and "Run the pipeline again" in result.output and "ANSWER" not in result.output
+
+
 def test_run_command_also_refuses_a_small_answer(tmp_path, monkeypatch):
     monkeypatch.setenv("CDP_SECRET_KEY", KEY.decode())
     folder = write_folder(tmp_path / "data", patients=[patient("0001")], conditions=[condition("0001")],

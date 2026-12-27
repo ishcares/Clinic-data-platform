@@ -20,6 +20,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   picked up my other projects. I noticed the wrong project name in the output.
 - 27 Dec: It said that shifting dates could change someone's age because of leap days, but its test for this proved
   nothing: the test still passed when the bug was put back. It now uses a birthday where shifting does matter.
+- 27 Dec: After adding the auditor, it crashed on a database made before the auditor existed. The AI had tested only
+  new databases. It now asks for a new pipeline run.
 
 ## What I changed or rejected
 
@@ -53,3 +55,6 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   the leap-day test was fixed.
 - 27 Dec: It built the bad-input folder so that each accepted bad row would raise the answer. A simple count gives
   19. The pipeline gives the correct 12.
+- 27 Dec: It searched the real data for a two-question attack and found one in our own research question: changing the
+  minimum age from 18 to 23 changes the count from 66 to 65. The auditor now refuses the second question.
+- 27 Dec: It planted 8 more bugs in the auditor and the web API. The tests caught all 8.

@@ -59,6 +59,18 @@ with `run --question`. Counts under 10 are refused.
 The start day is the first day of the drug or, if no drug is given, of the diagnosis. Age and lab timing are measured
 from that day.
 
+## See the two-question attack
+
+Each of these questions looks harmless. The first has 66 matching patients and the second has 65, so together they would
+reveal one patient who started metformin before the age of 23.
+
+```powershell
+python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 18
+python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 23
+```
+
+The first is answered. The query auditor refuses the second, in either order, from the command line or the web.
+
 ## See the bad-input attacks
 
 In `examples/bad_inputs`, 12 made-up patients truly match, and each bad row tries to change that number.
@@ -97,7 +109,7 @@ Rows are from the hackathon data.
 | `cdp/rules.py` | Logs every removed row and counts every change |
 | `cdp/privacy.py` | Made-up IDs and date shifting |
 | `cdp/question.py` | Finds the patients who match a question |
-| `cdp/guard.py` | Refuses counts under 10 |
+| `cdp/guard.py` | Refuses counts under 10, and questions that reveal a small group when combined |
 | `cdp/api.py` | The web API |
 | `cdp/pipeline.py` | Runs the steps in order |
 | `cdp/reference/` | Lab units, unit conversions and drug names |

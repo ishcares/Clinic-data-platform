@@ -20,14 +20,19 @@
   cannot be skipped.
 - **A question is a settings file.** Drug, diagnosis, lab, limits, age and timing can change without new code.
 
-## Several queries that together reveal one person
+## Our own feature: the query auditor
 
-Refusing small counts is not enough. If 40 patients match one question and 39 match a slightly narrower one, the
-difference is one person. To handle this, I would keep a log of answered questions and compare the **patients** behind a
-new question with those behind each earlier one. If the groups differ by 1 to 9 patients, the new question is refused.
-Comparing only the counts would not work, because two unrelated groups can have similar sizes. Three or more questions
-can still be combined to get around this, so a real system also needs a question limit per researcher and small random
-changes to the counts. This is not coded yet.
+Refusing small counts is not enough. "Aged 18 or over" gives 66 patients for the research question, and "aged 23 or over"
+would give 65. Both counts are large, but together they reveal one patient. This is called a differencing attack. The
+brief asked only for a written answer to it, and that is where the idea to build one came from.
+
+The auditor saves the made-up IDs behind every answer. It compares each new group with the earlier ones and refuses the
+question if they differ by 1 to 9 patients. It compares patients, not counts, because two unrelated groups can have
+similar sizes.
+
+It does not stop everything. Three or more questions can still be combined, and a refusal itself says that a small
+difference exists. A real system would also limit the number of questions per researcher and add small random changes to
+the counts.
 
 ## Limits
 
@@ -37,6 +42,8 @@ changes to the counts. This is not coded yet.
 - Possible ranges are set only for HbA1c and glucose. A lab that is not in the reference list uses its most common unit.
 - Brand names are translated only for the brands in this data. An unknown brand keeps its own name.
 - Each record must fit on one line. A line break inside quotes stops the run with a message.
+- The auditor keeps one memory for everyone, so one person's question can block another's. Running the pipeline again
+  clears it, so only the data owner should do that.
 - 2,222 records dated after the patient's death are kept. Most are death certificates and yearly scores.
 
 ## Left out, and why

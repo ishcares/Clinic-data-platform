@@ -6,7 +6,10 @@ import duckdb
 
 from cdp.question import Question, matching_patients
 
-SMALLEST_COUNT = 10
+SMALLEST_GROUP = 10
+TOO_FEW = f"fewer than {SMALLEST_GROUP} patients match"
+TOO_CLOSE = f"with an earlier answer, it would reveal a group of fewer than {SMALLEST_GROUP} patients"
+ANSWERED = "answered"
 
 
 @dataclass
@@ -16,8 +19,33 @@ class Answer:
 
 
 def ask(con: duckdb.DuckDBPyConnection, question: Question) -> Answer:
-    count = len(matching_patients(con, question, schema="private"))
-    if count < SMALLEST_COUNT:
-        # The message is the same for 0 and for 9, so a refusal does not give away the count.
-        return Answer(refused=f"fewer than {SMALLEST_COUNT} patients match")
-    return Answer(count=count)
+    patients = matching_patients(con, question, schema="private")
+    refused = reason_to_refuse(con, patients)
+    save_to_log(con, question, refused or ANSWERED, patients)
+    return Answer(refused=refused) if refused else Answer(count=len(patients))
+
+
+def reason_to_refuse(con: duckdb.DuckDBPyConnection, patients: set[str]) -> Optional[str]:
+    if len(patients) < SMALLEST_GROUP:
+        # The words are the same for 0 and for 9, so a refusal does not give away the count.
+        return TOO_FEW
+    for earlier in earlier_answers(con):
+        # Compare the patients, not the counts: unrelated groups can have almost the same size.
+        in_only_one_group = patients ^ earlier
+        if 0 < len(in_only_one_group) < SMALLEST_GROUP:
+            return TOO_CLOSE
+    return None
+
+
+def create_log(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute("create table private.query_log (asked_at timestamp, question text, decision text, patients text[])")
+
+
+def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[set[str]]:
+    rows = con.execute("select distinct patients from private.query_log where decision = ?", [ANSWERED]).fetchall()
+    return [set(patients) for (patients,) in rows]
+
+
+def save_to_log(con: duckdb.DuckDBPyConnection, question: Question, decision: str, patients: set[str]) -> None:
+    con.execute("insert into private.query_log values (now()::timestamp, ?, ?, ?::text[])",
+                [question.model_dump_json(exclude_none=True), decision, sorted(patients)])

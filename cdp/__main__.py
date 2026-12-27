@@ -13,7 +13,7 @@ from cdp.pipeline import AnswerChanged, open_database, run_pipeline
 from cdp.privacy import BadKey, read_key
 from cdp.question import Question, load_question
 
-app = typer.Typer(add_completion=False, help="Mini Clinical Data Platform")
+app = typer.Typer(add_completion=False, help="Mini Clinical Data Platform", pretty_exceptions_show_locals=False)
 EXAMPLES_SHOWN = 5
 DEFAULT_QUESTION = Path(__file__).parent.parent / "questions" / "metformin_hba1c.toml"
 
@@ -58,6 +58,8 @@ def count(
         show_answer(ask(open_database(out), asked))
     except ValidationError as error:
         stop(explain(error))
+    except duckdb.IOException:
+        stop("another program is using the database. Try again in a moment")
     except OSError as error:
         stop(str(error))
 
