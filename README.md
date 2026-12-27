@@ -6,6 +6,64 @@ Built for the Dumroo Hackathon, Problem 3.
 **Research question:** how many patients aged 18 or over when they started metformin, with type 2 diabetes, had an
 HbA1c above 5.7% on a later day? **Answer on the hackathon data: 66.**
 
+## Why I built this
+
+Hospitals hold data that could answer important health questions, but sharing it is slow, partly because nobody wants to
+expose a patient. Researchers can wait months, sometimes years:
+
+- At one children's hospital, the top barrier researchers named was the long wait before getting data (51%), followed by
+  unclear access processes (46%). ([JMIR Medical Informatics, 2018](https://medinform.jmir.org/2018/2/e32/PDF))
+- One UK study needed 39 documents and 2.5 years to get its data.
+  ([IJPDS](https://centaur.reading.ac.uk/129739/1/ijpds-11-3000.pdf))
+- Data-sharing agreements were the slowest step in one multi-site study: about 9 months.
+  ([PMC7126421](https://pmc.ncbi.nlm.nih.gov/articles/PMC7126421))
+
+Universities already use count-only tools (like i2b2) so researchers can check if a study is feasible without seeing
+patient records. I built a small version of that idea, focused on what has to be exactly right: correct counts and patient
+privacy.
+
+## What I built
+
+- **A pipeline you run with one command** that loads the four files, logs every rejected row with a reason, and normalises
+  dates, drugs, units and duplicates.
+- **The research answer: 66 patients**, worked out three ways (the pipeline, separate SQL and plain Python). I also checked
+  two patients by hand.
+- **Privacy:** names, addresses and IDs replaced with stable HMAC-keyed IDs, plus date shifting. The answer stays 66 with
+  different secret keys.
+- **A count API and web page** that refuse any count under 10.
+- **A query auditor (my own feature):** it remembers which patients were behind each answer and refuses a new question if,
+  compared with an earlier one, it would reveal 1-9 patients. The brief said this didn't need to be coded; I built it
+  because comparing answers is a real way to re-identify people in anonymised data. A refusal never says why, and the real
+  reason is kept in a private owner-only log.
+- **A feasibility funnel:** shows which rule loses the most patients, using rounded counts, so researchers can fix their
+  study without exposing anyone.
+- **Bad inputs handled:** wrong units, impossible dates, unknown patients, impossible ranges, a query that singles out one
+  patient, and HTML injection shown as plain text.
+
+## Design rule
+
+AI helps people work faster. Plain code decides the numbers and the safety. There is no AI inside the counting, privacy or
+auditor logic, because those must be exact and testable. (Claude Code wrote the code; I set the rules, made the decisions
+and tested it. See [AI_LOG.md](AI_LOG.md).)
+
+## What could be better (honest limits)
+
+- The auditor compares pairs of questions. Someone combining three or more questions could still try to isolate a small
+  group. A real system would add per-researcher query budgets or small random noise.
+- The rounded funnel can still be pushed at rounding boundaries; the auditor guards those edges, but it isn't a formal
+  privacy guarantee like differential privacy.
+- No user accounts: a real deployment needs researcher login so audits are per person.
+- Tested on synthetic data only, not a real hospital system.
+
+## What's next: my goal is from months to about a week
+
+Often the slowest part of getting data isn't the data, it's paperwork and back-and-forth. This tool is aimed at the first
+wait: "Is my study possible?" is answered in seconds. Next, I'd generate a ready-made, pre-checked request for the hospital
+(the cohort definition, the feasibility result and the data needed), with status tracking. Ethics and legal approval still
+happen, because they protect patients, but I think a complete request could make the review much faster. That is a goal, not
+something I have measured. I left this out because it's a workflow that needs a real hospital to validate, not a
+correctness or privacy problem.
+
 ## Setup
 
 You need Python 3.11 or newer. These commands are for PowerShell on Windows.
