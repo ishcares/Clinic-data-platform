@@ -3,23 +3,12 @@ from typer.testing import CliRunner
 
 from cdp.__main__ import app
 from cdp.guard import ask
-from cdp.pipeline import open_database, run_pipeline
+from cdp.pipeline import open_database
 from cdp.question import Question
+from tests.conftest import KEY
 from tests.make_data import condition, drug, lab, patient, write_folder
 
-KEY = b"test-key-only-for-made-up-data-0123456789"
-IDS = [f"{number:04}" for number in range(1, 21)]
 METFORMIN = Question(drug="metformin")
-
-
-@pytest.fixture
-def out(tmp_path):
-    """20 patients: 10 take metformin, 9 have diabetes, and nobody has an HbA1c above 9."""
-    folder = write_folder(tmp_path / "data", patients=[patient(i) for i in IDS],
-                          medications=[drug(i) for i in IDS[:10]], conditions=[condition(i) for i in IDS[:9]],
-                          observations=[lab(i) for i in IDS])
-    run_pipeline(folder, tmp_path / "out", METFORMIN, KEY)
-    return tmp_path / "out"
 
 
 def test_ten_patients_is_answered(out):

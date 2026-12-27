@@ -44,6 +44,15 @@ It takes about 10 seconds and writes three files to `output/`:
 python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 18
 ```
 
+Or start the web API and open <http://127.0.0.1:8000/docs> to ask from the browser:
+
+```powershell
+python -m cdp serve
+```
+
+`GET /count?diagnosis=44054006&drug=metformin` returns `{"patients": 215}`. A refused question returns an error with the
+reason. Only your own computer can reach it.
+
 Leave out any option you don't need. You can also copy `questions/metformin_hba1c.toml`, change the settings and pass it
 with `run --question`. Counts under 10 are refused.
 
@@ -89,6 +98,7 @@ Rows are from the hackathon data.
 | `cdp/privacy.py` | Made-up IDs and date shifting |
 | `cdp/question.py` | Finds the patients who match a question |
 | `cdp/guard.py` | Refuses counts under 10 |
+| `cdp/api.py` | The web API |
 | `cdp/pipeline.py` | Runs the steps in order |
 | `cdp/reference/` | Lab units, unit conversions and drug names |
 

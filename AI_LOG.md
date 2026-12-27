@@ -37,6 +37,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: Before going further, I asked for the patient count after each condition: 382 with diabetes, 215 also on
   metformin, 215 aged 18 or over, 66 with a high HbA1c on a later day. The AI pulled out the records of two patients,
   and I decided by hand whether each one counts and which test decides it. Both matched the pipeline.
+- 27 Dec: The AI had left out a web API and pointed out that judges may expect one. I decided to add it before the
+  auditor.
 
 ## Where the AI helped
 

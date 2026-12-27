@@ -16,6 +16,8 @@
   patient.
 - **Dates move back 1 to 365 days, the same for all of a patient's dates.** Age is saved before shifting, because a leap
   day can change it by a day. Each run checks that the same patients match before and after.
+- **One door to the answers.** The command line and the web API both use the same `ask()` function, so the refusals
+  cannot be skipped.
 - **A question is a settings file.** Drug, diagnosis, lab, limits, age and timing can change without new code.
 
 ## Several queries that together reveal one person
@@ -39,7 +41,7 @@ changes to the counts. This is not coded yet.
 
 ## Left out, and why
 
-- **A web API:** the command line does the same job with less code to secure.
+- **Logins for the web API:** it only listens on this computer. On a network, each researcher would need an account.
 - **Lab results written as free text, such as ECG traces:** nobody can promise that free text has no identifying detail.
 - **Why a medication stopped:** the files never say, so `stop_status` records only what is known.
 

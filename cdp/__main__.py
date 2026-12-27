@@ -63,6 +63,23 @@ def count(
 
 
 @app.command()
+def serve(
+    out: Annotated[Path, typer.Option(help="Folder with the private database")] = Path("output"),
+    port: Annotated[int, typer.Option(help="Port on this computer")] = 8000,
+):
+    """Start the web API. Only this computer can reach it."""
+    import uvicorn  # loaded here because it is slow, and no other command needs it
+
+    from cdp.api import create_app
+
+    try:
+        web = create_app(out)
+    except OSError as error:
+        stop(str(error))
+    uvicorn.run(web, host="127.0.0.1", port=port)
+
+
+@app.command()
 def new_key():
     """Print a new random secret key."""
     typer.echo(secrets.token_hex(32))
