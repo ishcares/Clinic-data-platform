@@ -16,7 +16,7 @@ def test_answer_is_only_a_count(web):
 
 def test_small_count_is_refused_without_the_number(web):
     response = web.get("/count", params={"diagnosis": "44054006"})
-    assert (response.status_code, response.json()) == (403, {"detail": "Refused: fewer than 10 patients match"})
+    assert (response.status_code, response.json()) == (403, {"detail": "Refused"})
 
 
 @pytest.mark.parametrize("params", [{}, {"drug": "metformin", "abov": "5.7"}, {"drug": "metformin", "min_age": "x"},

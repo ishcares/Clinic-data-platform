@@ -30,8 +30,11 @@ The auditor saves the made-up IDs behind every answer. It compares each new grou
 question if they differ by 1 to 9 patients. It compares patients, not counts, because two unrelated groups can have
 similar sizes.
 
-It does not stop everything. Three or more questions can still be combined, and a refusal itself says that a small
-difference exists. A real system would also limit the number of questions per researcher and add small random changes to
+Every refusal looks the same: "REFUSED", with no reason. The reason is a clue, so it is kept only in the private log for
+the data owner. The cost is that an honest researcher is not told why either.
+
+It does not stop everything. Three or more questions can still be combined, and someone who knows these rules can still
+guess why a question was refused. A real system would also limit the number of questions per researcher and add small random changes to
 the counts.
 
 ## Limits

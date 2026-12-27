@@ -17,11 +17,11 @@ def create_app(out: Path) -> FastAPI:
 
     @app.get("/count")
     def count(question: Annotated[Question, Query()]) -> dict[str, int]:
-        """Count the patients who match every setting you fill in. Counts under 10 are refused."""
+        """Count the patients who match every setting you fill in. The answer may be refused, to protect patients."""
         with one_at_a_time, open_database(out) as con:
             answer = ask(con, question)
         if answer.refused:
-            raise HTTPException(status_code=403, detail=f"Refused: {answer.refused}")
+            raise HTTPException(status_code=403, detail="Refused")
         return {"patients": answer.count}
 
     return app

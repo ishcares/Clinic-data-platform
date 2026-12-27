@@ -7,6 +7,7 @@ import duckdb
 from cdp.question import Question, matching_patients
 
 SMALLEST_GROUP = 10
+# These reasons are only for the private log. The person asking sees a plain refusal, because a reason is a clue.
 TOO_FEW = f"fewer than {SMALLEST_GROUP} patients match"
 TOO_CLOSE = f"with an earlier answer, it would reveal a group of fewer than {SMALLEST_GROUP} patients"
 ANSWERED = "answered"
@@ -15,19 +16,18 @@ ANSWERED = "answered"
 @dataclass
 class Answer:
     count: Optional[int] = None
-    refused: Optional[str] = None
+    refused: bool = False
 
 
 def ask(con: duckdb.DuckDBPyConnection, question: Question) -> Answer:
     patients = matching_patients(con, question, schema="private")
-    refused = reason_to_refuse(con, patients)
-    save_to_log(con, question, refused or ANSWERED, patients)
-    return Answer(refused=refused) if refused else Answer(count=len(patients))
+    reason = reason_to_refuse(con, patients)
+    save_to_log(con, question, reason or ANSWERED, patients)
+    return Answer(refused=True) if reason else Answer(count=len(patients))
 
 
 def reason_to_refuse(con: duckdb.DuckDBPyConnection, patients: set[str]) -> Optional[str]:
     if len(patients) < SMALLEST_GROUP:
-        # The words are the same for 0 and for 9, so a refusal does not give away the count.
         return TOO_FEW
     for earlier in earlier_answers(con):
         # Compare the patients, not the counts: unrelated groups can have almost the same size.

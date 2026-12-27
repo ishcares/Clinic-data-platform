@@ -97,7 +97,7 @@ def explain(error: ValidationError) -> str:
 
 
 def show_answer(answer: Answer) -> None:
-    typer.echo(f"REFUSED: {answer.refused}" if answer.refused else f"ANSWER: {answer.count} patients")
+    typer.echo("REFUSED" if answer.refused else f"ANSWER: {answer.count} patients")
 
 
 def show_rule_report(con: duckdb.DuckDBPyConnection) -> None:

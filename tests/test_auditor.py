@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 
 from cdp.__main__ import app
 from cdp.api import create_app
-from cdp.guard import TOO_CLOSE, TOO_FEW, ask
+from cdp.guard import TOO_CLOSE, TOO_FEW, Answer, ask
 from cdp.pipeline import open_database, run_pipeline
 from cdp.question import Question
 from tests.conftest import KEY
@@ -41,8 +41,7 @@ def con(database):
 @pytest.mark.parametrize("first, second", [(ADULTS, OVER_22), (OVER_22, ADULTS)])
 def test_second_question_of_the_attack_is_refused_in_either_order(con, first, second):
     assert ask(con, first).count in (30, 29)
-    answer = ask(con, second)
-    assert answer.count is None and answer.refused == TOO_CLOSE
+    assert ask(con, second) == Answer(count=None, refused=True)
 
 
 def test_same_question_again_gets_the_same_answer(con):
@@ -61,15 +60,27 @@ def test_a_difference_of_10_is_fine_but_9_is_not(con, name, answered):
 
 
 def test_refused_questions_do_not_block_later_ones(con):
-    assert ask(con, Question(drug="naproxen")).refused == TOO_FEW
+    assert ask(con, Question(drug="naproxen")).refused
     assert ask(con, Question(drug="captopril")).count == 10
+
+
+def test_refusal_does_not_say_which_rule_was_broken(con, database):
+    con.close()
+    questions = {TOO_CLOSE: {"drug": "metformin", "min_age": 23}, TOO_FEW: {"drug": "naproxen"}}
+    web = TestClient(create_app(database))
+    web.get("/count", params={"drug": "metformin", "min_age": 18})
+    replies = [web.get("/count", params=params) for params in questions.values()]
+    assert [(reply.status_code, reply.text) for reply in replies] == [(403, '{"detail":"Refused"}')] * 2
+    with open_database(database) as con:
+        log = con.execute("select decision from private.query_log order by asked_at").fetchall()
+    assert log == [("answered",), (TOO_CLOSE,), (TOO_FEW,)]
 
 
 def test_web_and_command_line_share_one_memory(con, database):
     con.close()
     assert TestClient(create_app(database)).get("/count", params={"drug": "metformin", "min_age": 18}).status_code == 200
     result = CliRunner().invoke(app, ["count", "--drug", "metformin", "--min-age", "23", "--out", str(database)])
-    assert result.output == f"REFUSED: {TOO_CLOSE}\n"
+    assert result.output == "REFUSED\n"
 
 
 def test_asking_both_at_the_same_moment_still_gives_only_one_answer(con, database):

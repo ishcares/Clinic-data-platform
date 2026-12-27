@@ -2,7 +2,7 @@ import pytest
 from typer.testing import CliRunner
 
 from cdp.__main__ import app
-from cdp.guard import ask
+from cdp.guard import Answer, ask
 from cdp.pipeline import open_database
 from cdp.question import Question
 from tests.conftest import KEY
@@ -15,17 +15,16 @@ def test_ten_patients_is_answered(out):
     assert ask(open_database(out), METFORMIN).count == 10
 
 
-def test_nine_and_zero_are_refused_with_the_same_words(out):
+def test_nine_and_zero_get_the_same_refusal(out):
     con = open_database(out)
     nine, zero = ask(con, Question(diagnosis="44054006")), ask(con, Question(lab="4548-4", above=9))
-    assert nine.count is None and zero.count is None
-    assert nine.refused == zero.refused == "fewer than 10 patients match"
+    assert nine == zero == Answer(count=None, refused=True)
 
 
 def test_count_command_shows_a_number_or_a_refusal_and_nothing_else(out):
     run = lambda *options: CliRunner().invoke(app, ["count", *options, "--out", str(out)])
     assert run("--drug", "metformin").output == "ANSWER: 10 patients\n"
-    assert run("--diagnosis", "44054006").output == "REFUSED: fewer than 10 patients match\n"
+    assert run("--diagnosis", "44054006").output == "REFUSED\n"
 
 
 @pytest.mark.parametrize("drug_name", ["%%%", "___", "x' or '1'='1"])
@@ -46,4 +45,4 @@ def test_run_command_also_refuses_a_small_answer(tmp_path, monkeypatch):
                           medications=[drug("0001")], observations=[lab("0001")])
     result = CliRunner().invoke(app, ["run", "--data", str(folder), "--out", str(tmp_path / "out")])
     assert result.exit_code == 0
-    assert "REFUSED: fewer than 10 patients match" in result.output and "ANSWER" not in result.output
+    assert result.output.endswith("REFUSED\n") and "ANSWER" not in result.output

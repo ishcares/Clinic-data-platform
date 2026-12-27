@@ -41,6 +41,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   and I decided by hand whether each one counts and which test decides it. Both matched the pipeline.
 - 27 Dec: The AI had left out a web API and pointed out that judges may expect one. I decided to add it before the
   auditor.
+- 27 Dec: The AI's refusals said which rule the question had broken. I decided that people should see only a plain
+  refusal. The reason now stays in the private log.
 
 ## Where the AI helped
 

@@ -50,11 +50,11 @@ Or start the web API and open <http://127.0.0.1:8000/docs> to ask from the brows
 python -m cdp serve
 ```
 
-`GET /count?diagnosis=44054006&drug=metformin` returns `{"patients": 215}`. A refused question returns an error with the
-reason. Only your own computer can reach it.
+`GET /count?diagnosis=44054006&drug=metformin` returns `{"patients": 215}`. A refused question returns
+`{"detail": "Refused"}`. Only your own computer can reach it.
 
 Leave out any option you don't need. You can also copy `questions/metformin_hba1c.toml`, change the settings and pass it
-with `run --question`. Counts under 10 are refused.
+with `run --question`. Counts under 10 are refused. A refusal never says why, because the reason is a clue.
 
 The start day is the first day of the drug or, if no drug is given, of the diagnosis. Age and lab timing are measured
 from that day.
