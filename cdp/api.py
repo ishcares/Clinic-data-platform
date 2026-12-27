@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from cdp.database import open_database
 from cdp.guard import ask
 from cdp.profile import Profile, ProfileQuestion, ask_profile
-from cdp.question import Question
+from cdp.question import DEFAULT_QUESTION, Question, load_question
 
 PAGE = Path(__file__).with_name("page.html")
 
@@ -23,6 +23,11 @@ def create_app(out: Path) -> FastAPI:
     @app.get("/", include_in_schema=False)
     def page() -> FileResponse:
         return FileResponse(PAGE)
+
+    @app.get("/example", include_in_schema=False)
+    def example() -> Question:
+        """The research question's settings, for the "Load example" button. Not an answer."""
+        return load_question(DEFAULT_QUESTION)
 
     @app.get("/count")
     def count(question: Annotated[Question, Query()]) -> dict[str, int]:

@@ -51,6 +51,7 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   shown.
 - 27 Dec: I wrote the rules for version 2, the cohort profile: the bands, the suppression, and that the auditor must
   check it like any other question.
+- 27 Dec: I asked for names next to the codes, a "Load example" button and plain English messages on the web page.
 
 ## Where the AI helped
 

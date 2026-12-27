@@ -34,7 +34,7 @@ class ProfileQuestion(Question):
     @model_validator(mode="after")
     def check_there_is_a_start_day(self):
         if not (self.drug or self.diagnosis):
-            raise ValueError("a profile needs a drug or a diagnosis to give the start day")
+            raise ValueError("A profile is measured from the start day. Fill in a drug or a diagnosis too")
         return self
 
 

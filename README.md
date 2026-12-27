@@ -44,7 +44,7 @@ It takes about 10 seconds and writes three files to `output/`:
 python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 18
 ```
 
-Or start the web page and open <http://127.0.0.1:8000>:
+Or start the web page and open <http://127.0.0.1:8000>. **Load example** fills in the research question:
 
 ```powershell
 python -m cdp serve

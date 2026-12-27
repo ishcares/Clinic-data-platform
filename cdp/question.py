@@ -7,6 +7,9 @@ import duckdb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+DEFAULT_QUESTION = Path(__file__).parent.parent / "questions" / "metformin_hba1c.toml"
+
+
 class Question(BaseModel):
     """A patient counts only if every setting that is filled in is true for them."""
 
@@ -24,11 +27,11 @@ class Question(BaseModel):
     @model_validator(mode="after")
     def check_settings_fit_together(self):
         if not (self.diagnosis or self.drug or self.lab):
-            raise ValueError("give at least a diagnosis, a drug or a lab")
+            raise ValueError("Fill in at least a diagnosis, a drug or a lab test")
         if not self.lab and (self.above is not None or self.below is not None or self.lab_timing != "any"):
-            raise ValueError("above, below and lab_timing need a lab")
+            raise ValueError("A lab value or a test day needs a lab test. Fill in the lab test too")
         if (self.lab_timing != "any" or self.min_age is not None) and not (self.drug or self.diagnosis):
-            raise ValueError("min_age and lab_timing need a drug or a diagnosis to give the start day")
+            raise ValueError("An age or a test day is measured from the start day. Fill in a drug or a diagnosis too")
         return self
 
 

@@ -15,11 +15,10 @@ from cdp.ingest import BadFolder
 from cdp.pipeline import AnswerChanged, run_pipeline
 from cdp.privacy import BadKey, read_key
 from cdp.profile import BandCounts, Profile, ProfileQuestion, ask_profile
-from cdp.question import Question, load_question
+from cdp.question import DEFAULT_QUESTION, Question, load_question
 
 app = typer.Typer(add_completion=False, help="Mini Clinical Data Platform", pretty_exceptions_show_locals=False)
 EXAMPLES_SHOWN = 5
-DEFAULT_QUESTION = Path(__file__).parent.parent / "questions" / "metformin_hba1c.toml"
 
 # The settings that count and profile share.
 Diagnosis = Annotated[Optional[str], typer.Option(help="SNOMED code")]

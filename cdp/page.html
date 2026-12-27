@@ -22,6 +22,8 @@
   input.short { width: 6rem; }
   input::placeholder { color: var(--quiet); opacity: 1; }
   button { font: inherit; font-weight: 600; margin-top: .5rem; padding: .6rem 1.4rem; color: #fff; background: var(--scrubs); border: 0; cursor: pointer; }
+  button.plain { color: var(--scrubs); background: none; box-shadow: inset 0 0 0 2px var(--scrubs); }
+  output { font-weight: 600; }
   button:disabled { opacity: .6; cursor: wait; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
@@ -48,10 +50,10 @@
 
   <div class="desk">
     <form>
-      <div class="row"><label for="diagnosis">Patients with diagnosis</label> <input id="diagnosis" name="diagnosis" placeholder="SNOMED code"></div>
+      <div class="row"><label for="diagnosis">Patients with diagnosis</label> <input id="diagnosis" name="diagnosis" placeholder="SNOMED code" list="diagnoses" autocomplete="off"> <output for="diagnosis"></output></div>
       <div class="row"><label for="drug">who took</label> <input id="drug" name="drug" placeholder="drug name"></div>
       <div class="row"><label for="min_age">and were at least</label> <input id="min_age" name="min_age" class="short" type="number" min="0" placeholder="age"> years old on the start day</div>
-      <div class="row"><label for="lab">with lab test</label> <input id="lab" name="lab" placeholder="LOINC code"></div>
+      <div class="row"><label for="lab">with lab test</label> <input id="lab" name="lab" placeholder="LOINC code" list="labs" autocomplete="off"> <output for="lab"></output></div>
       <div class="row"><label for="above">above</label> <input id="above" name="above" class="short" type="number" step="any" placeholder="value"> <label for="below">and below</label> <input id="below" name="below" class="short" type="number" step="any" placeholder="value"></div>
       <div class="row"><label for="lab_timing">tested</label>
         <select id="lab_timing" name="lab_timing">
@@ -59,8 +61,30 @@
           <option value="before">before the start day</option>
           <option value="after">after the start day</option>
         </select></div>
-      <button>Count patients</button>
+      <div class="row"><button>Count patients</button> <button type="button" class="plain">Load example</button></div>
       <p>The start day is the first day of the drug or, if no drug is given, of the diagnosis.</p>
+      <!-- Only suggestions, and the same for any data. Any other code can be typed in. -->
+      <datalist id="diagnoses">
+        <option value="44054006">Diabetes</option>
+        <option value="15777000">Prediabetes</option>
+        <option value="59621000">Hypertension</option>
+        <option value="55822004">Hyperlipidemia</option>
+        <option value="53741008">Coronary heart disease</option>
+        <option value="49436004">Atrial fibrillation</option>
+        <option value="230690007">Stroke</option>
+        <option value="64859006">Osteoporosis</option>
+        <option value="271737000">Anemia</option>
+      </datalist>
+      <datalist id="labs">
+        <option value="4548-4">HbA1c %</option>
+        <option value="2339-0">Glucose mg/dL</option>
+        <option value="8480-6">Systolic blood pressure mm[Hg]</option>
+        <option value="8462-4">Diastolic blood pressure mm[Hg]</option>
+        <option value="39156-5">Body mass index kg/m2</option>
+        <option value="2093-3">Total cholesterol mg/dL</option>
+        <option value="18262-6">LDL cholesterol mg/dL</option>
+        <option value="718-7">Hemoglobin g/dL</option>
+      </datalist>
     </form>
     <div class="result" role="status"><p>Your answer appears here.</p></div>
   </div>
@@ -85,15 +109,49 @@
     return made;
   }
 
+  function nameOf(field, code) {
+    const options = [...(form.elements[field].list?.options ?? [])];
+    return options.find((option) => option.value === code.trim())?.text ?? "";
+  }
+
+  function showNames() {
+    for (const output of form.querySelectorAll("output")) {
+      const field = output.htmlFor.value;
+      output.textContent = nameOf(field, form.elements[field].value);
+    }
+  }
+
+  function withName(field, value) {
+    const name = nameOf(field, value);
+    return name ? `${name} (${value})` : value;
+  }
+
+  // Most problems come from the server in plain words. These two come from the library that checks the settings.
+  function inPlainWords(problem) {
+    if (problem.type === "string_too_short") return "Type at least 3 letters of the drug name";
+    if (problem.type.endsWith("_parsing")) return "Age must be a whole number, and lab values must be numbers";
+    return problem.msg.replace("Value error, ", "");
+  }
+
   function show(...parts) { result.replaceChildren(...parts); }
 
   function remember(settings, answer) {
-    const words = [...settings].map(([name, value]) => `${name.replace("_", " ")} ${value}`).join(", ");
+    const words = [...settings].map(([name, value]) => `${name.replace("_", " ")} ${withName(name, value)}`).join(", ");
     const row = element("tr", ""), cell = element("td", "");
     cell.append(answer);
     row.append(element("td", words), cell);
     list.prepend(row);
   }
+
+  form.addEventListener("input", showNames);
+
+  document.querySelector(".plain").addEventListener("click", async () => {
+    const example = await (await fetch("/example")).json();
+    for (const field of form.elements) {
+      if (field.name) field.value = example[field.name] ?? "";
+    }
+    showNames();
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -112,7 +170,7 @@
         show(element("div", "REFUSED", "refused"));
         remember(settings, element("span", "REFUSED", "bar"));
       } else if (response.status === 422) {
-        show(element("p", `Check the question: ${body.detail.map((problem) => problem.msg.replace("Value error, ", "")).join(". ")}.`));
+        show(element("p", `${body.detail.map(inPlainWords).join(". ")}.`));
       } else {
         show(element("p", body.detail));
       }
