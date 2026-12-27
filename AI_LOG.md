@@ -49,6 +49,8 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   run cleared the memory, and the attack was then answered with 65. I had this fixed instead of listed as a limit.
 - 27 Dec: I asked for a simple web page, where the list of questions stays in the browser and the hospital's log is not
   shown.
+- 27 Dec: I wrote the rules for version 2, the cohort profile: the bands, the suppression, and that the auditor must
+  check it like any other question.
 
 ## Where the AI helped
 
@@ -66,3 +68,9 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
 - 27 Dec: It searched the real data for a two-question attack and found one in our own research question: changing the
   minimum age from 18 to 23 changes the count from 66 to 65. The auditor now refuses the second question.
 - 27 Dec: It planted 8 more bugs in the auditor and the web API. The tests caught all 8.
+- 27 Dec: It found a gap in my suppression rule. I had asked to hide one more band only if exactly one was suppressed. The
+  real lab bands are 59, 5 and 2, so two are suppressed, but 66 - 59 still reveals a group of 7. It now hides bands until
+  the hidden patients add up to at least 10.
+- 27 Dec: It noticed that the bands of a profile can be combined with a later count, so the auditor remembers them too.
+- 27 Dec: It planted 12 bugs in the profile and the auditor. The tests caught 10 at first, and all 12 after two tests were
+  added.

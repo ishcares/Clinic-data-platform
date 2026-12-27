@@ -22,55 +22,56 @@ class Answer:
 
 def ask(con: duckdb.DuckDBPyConnection, question: Question) -> Answer:
     patients = matching_patients(con, question, schema="private")
-    reason = reason_to_refuse(con, patients)
-    save_to_log(con, datetime.now(), question, reason or ANSWERED, patients)
-    return Answer(refused=True) if reason else Answer(count=len(patients))
+    refused = check_and_log(con, "count", question, [patients])
+    return Answer(refused=True) if refused else Answer(count=len(patients))
 
 
-def reason_to_refuse(con: duckdb.DuckDBPyConnection, patients: set[str]) -> Optional[str]:
-    if len(patients) < SMALLEST_GROUP:
+def check_and_log(con: duckdb.DuckDBPyConnection, asked_for: str, question: Question, groups: list[set[str]]) -> bool:
+    """groups: every group of patients that the answer would reveal. True means refused."""
+    reason = reason_to_refuse(con, groups)
+    save_to_log(con, datetime.now(), asked_for, question, reason or ANSWERED, groups)
+    return reason is not None
+
+
+def reason_to_refuse(con: duckdb.DuckDBPyConnection, groups: list[set[str]]) -> Optional[str]:
+    if any(len(patients) < SMALLEST_GROUP for patients in groups):
         return TOO_FEW
-    for earlier in earlier_answers(con):
-        # Compare the patients, not the counts: unrelated groups can have almost the same size.
-        in_only_one_group = patients ^ earlier
-        if 0 < len(in_only_one_group) < SMALLEST_GROUP:
-            return TOO_CLOSE
+    earlier_groups = earlier_answers(con)
+    for patients in groups:
+        if patients in earlier_groups:
+            continue  # already revealed, so saying it again gives away nothing new
+        for earlier in earlier_groups:
+            # Compare the patients, not the counts: unrelated groups can have almost the same size.
+            if len(patients ^ earlier) < SMALLEST_GROUP:
+                return TOO_CLOSE
     return None
 
 
 def create_log(con: duckdb.DuckDBPyConnection) -> None:
-    con.execute("create table private.query_log (asked_at timestamp, question text, decision text, patients text[])")
+    con.execute("""create table private.query_log
+                   (asked_at timestamp, asked_for text, question text, decision text, revealed text[][])""")
 
 
-def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[set[str]]:
-    rows = con.execute("select distinct patients from private.query_log where decision = ?", [ANSWERED]).fetchall()
-    return [set(patients) for (patients,) in rows]
-
-
-def has_log(con: duckdb.DuckDBPyConnection, database: str) -> bool:
-    return con.execute("select 1 from duckdb_tables() where database_name = ? and table_name = 'query_log'",
-                       [database]).fetchone() is not None
+def has_log(con: duckdb.DuckDBPyConnection, database: str, column: str = "asked_at") -> bool:
+    return con.execute("""select 1 from duckdb_columns()
+                          where database_name = ? and table_name = 'query_log' and column_name = ?""",
+                       [database, column]).fetchone() is not None
 
 
 def read_log(con: duckdb.DuckDBPyConnection, database: str = "private") -> list[tuple]:
     """For the data owner. The real count is left out, because the owner may show this list to someone."""
-    return con.execute(f"select asked_at, decision, question from {database}.query_log order by asked_at").fetchall()
+    asked_for = "asked_for" if has_log(con, database, column="asked_for") else "'count'"  # logs from before profiles
+    return con.execute(f"""select asked_at, {asked_for}, question, decision from {database}.query_log
+                           order by asked_at""").fetchall()
 
 
-def copy_log(con: duckdb.DuckDBPyConnection, previous: str) -> None:
-    """Keep the memory when the pipeline runs again, or a new run would let someone repeat the attack.
-
-    A new key changes every made-up ID, so the saved IDs are no use. Each earlier question is asked again on the new data.
-    """
-    groups = {}
-    for asked_at, decision, settings in read_log(con, previous):
-        question = Question.model_validate_json(settings)
-        if decision == ANSWERED and settings not in groups:
-            groups[settings] = matching_patients(con, question, schema="private")
-        save_to_log(con, asked_at, question, decision, groups.get(settings, set()))
+def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[set[str]]:
+    rows = con.execute("select distinct unnest(revealed) from private.query_log where decision = ?", [ANSWERED]).fetchall()
+    return [set(patients) for (patients,) in rows]
 
 
-def save_to_log(con: duckdb.DuckDBPyConnection, asked_at: datetime, question: Question, decision: str,
-                patients: set[str]) -> None:
-    con.execute("insert into private.query_log values (?, ?, ?, ?::text[])",
-                [asked_at, question.model_dump_json(exclude_none=True), decision, sorted(patients)])
+def save_to_log(con: duckdb.DuckDBPyConnection, asked_at: datetime, asked_for: str, question: Question, decision: str,
+                groups: list[set[str]]) -> None:
+    revealed = [sorted(patients) for patients in groups] if decision == ANSWERED else []
+    con.execute("insert into private.query_log values (?, ?, ?, ?, ?::text[][])",
+                [asked_at, asked_for, question.model_dump_json(exclude_none=True), decision, revealed])

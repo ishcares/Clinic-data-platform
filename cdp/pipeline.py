@@ -3,13 +3,14 @@ from pathlib import Path
 
 import duckdb
 
-from cdp.guard import copy_log, create_log, has_log
+from cdp.database import DATABASE, attach
+from cdp.guard import ANSWERED, create_log, has_log, read_log, save_to_log
 from cdp.ingest import load_folder
 from cdp.normalize import normalize
 from cdp.privacy import build_private_tables
+from cdp.profile import build_profile
 from cdp.question import Question, matching_patients
 
-DATABASE = "private.duckdb"
 REPORTS = {"rule_report": "step", "rejected_rows": "file, line"}
 
 
@@ -56,16 +57,15 @@ def save_reports(con: duckdb.DuckDBPyConnection, out: Path) -> None:
         con.table(f"private.{table}").write_csv(str(out / f"{table}.csv"))
 
 
-def open_database(out: Path) -> duckdb.DuckDBPyConnection:
-    path = out / DATABASE
-    if not path.is_file():
-        raise FileNotFoundError(f"{path} not found. Run the pipeline first")
-    con = duckdb.connect()
-    attach(con, path)
-    if not has_log(con, "private"):
-        raise FileNotFoundError(f"{path} was made by an older version. Run the pipeline again")
-    return con
+def copy_log(con: duckdb.DuckDBPyConnection, previous: str) -> None:
+    """Keep the memory when the pipeline runs again, or a new run would let someone repeat the attack.
 
-
-def attach(con: duckdb.DuckDBPyConnection, path: Path, name: str = "private") -> None:
-    con.execute(f"attach '{str(path).replace(chr(39), chr(39) * 2)}' as {name}")
+    A new key changes every made-up ID, so the saved IDs are no use. Each earlier question is asked again on the new data.
+    """
+    revealed = {}
+    for asked_at, asked_for, settings, decision in read_log(con, previous):
+        question = Question.model_validate_json(settings)
+        if decision == ANSWERED and (asked_for, settings) not in revealed:
+            _, profile_groups = build_profile(con, question) if asked_for == "profile" else (None, [])
+            revealed[asked_for, settings] = profile_groups or [matching_patients(con, question, schema="private")]
+        save_to_log(con, asked_at, asked_for, question, decision, revealed.get((asked_for, settings), []))

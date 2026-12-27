@@ -3,7 +3,8 @@ import re
 import duckdb
 import pytest
 
-from cdp.pipeline import AnswerChanged, check_same_patients, open_database, run_pipeline
+from cdp.database import open_database
+from cdp.pipeline import AnswerChanged, check_same_patients, run_pipeline
 from cdp.privacy import BadKey, made_up_id, read_key, shift_days
 from cdp.question import Question, matching_patients
 from tests.make_data import condition, drug, lab, patient, write_folder

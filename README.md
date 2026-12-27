@@ -60,6 +60,34 @@ with `run --question`. Counts under 10 are refused. A refusal never says why, be
 The start day is the first day of the drug or, if no drug is given, of the diagnosis. Age and lab timing are measured
 from that day.
 
+## Summarise a group of patients
+
+`profile` takes the same options as `count` and shows wide bands instead of one number:
+
+```powershell
+python -m cdp profile --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 18
+```
+
+```
+PROFILE of 66 patients
+Age on the start day
+  18-39                 30
+  40-59                 36
+  60-79                  0
+  80+                    0
+Gender
+  F                     27
+  M                     39
+Highest matching lab value after the start day
+  5.8-6.4       suppressed
+  6.5-7.9       suppressed
+  8.0+          suppressed
+Median years from the start day to the first matching lab test: 10.7
+```
+
+"Suppressed" means that the band has under 10 patients, or that its number would let you work out a small one. The lab
+lines appear only with `--lab-timing after`. On the web it is `GET /profile`, also at <http://127.0.0.1:8000/docs>.
+
 ## See the two-question attack
 
 Each of these questions looks harmless. The first has 66 matching patients and the second has 65, so together they would
@@ -121,9 +149,11 @@ Rows are from the hackathon data.
 | `cdp/privacy.py` | Made-up IDs and date shifting |
 | `cdp/question.py` | Finds the patients who match a question |
 | `cdp/guard.py` | Refuses counts under 10, and questions that reveal a small group when combined |
+| `cdp/profile.py` | The bands of a profile, and which ones to suppress |
 | `cdp/api.py`, `page.html` | The web API and the web page |
+| `cdp/database.py` | Opens the private database |
 | `cdp/pipeline.py` | Runs the steps in order |
-| `cdp/reference/` | Lab units, unit conversions and drug names |
+| `cdp/reference/` | Lab units, unit conversions, lab bands and drug names |
 
 See [DESIGN.md](DESIGN.md) for the design and its limits, and [AI_LOG.md](AI_LOG.md) for how AI was used.
 

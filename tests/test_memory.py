@@ -5,7 +5,8 @@ from typer.testing import CliRunner
 
 from cdp.__main__ import app
 from cdp.guard import TOO_CLOSE, ask, read_log
-from cdp.pipeline import open_database, run_pipeline
+from cdp.database import open_database
+from cdp.pipeline import run_pipeline
 from cdp.question import Question
 from tests.conftest import KEY
 from tests.make_data import drug, patient, write_folder
@@ -35,9 +36,21 @@ def test_attack_is_still_refused_after_a_new_run(first_run, key):
     for _ in range(2):
         run_pipeline(data, out, ADULTS, key)
     with open_database(out) as con:
-        assert read_log(con) == before and [decision for _, decision, _ in before] == ["answered", TOO_CLOSE]
+        assert read_log(con) == before and [decision for *_, decision in before] == ["answered", TOO_CLOSE]
         assert ask(con, OVER_22).refused
         assert ask(con, ADULTS).count == 30
+
+
+def test_log_from_before_profiles_is_still_remembered(first_run):
+    data, out = first_run
+    with duckdb.connect(str(out / "private.duckdb")) as con:
+        con.execute("alter table query_log drop column asked_for")
+        con.execute("alter table query_log drop column revealed")
+    with pytest.raises(FileNotFoundError, match="Run the pipeline again"):
+        open_database(out)
+    run_pipeline(data, out, ADULTS, OTHER_KEY)
+    with open_database(out) as con:
+        assert ask(con, OVER_22).refused
 
 
 def test_attack_through_the_run_command_is_refused(first_run, tmp_path, monkeypatch):

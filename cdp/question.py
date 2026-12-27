@@ -37,12 +37,9 @@ def load_question(path: Path) -> Question:
 
 
 def matching_patients(con: duckdb.DuckDBPyConnection, question: Question, schema: str) -> set[str]:
-    """The start day is the first day of the drug or, if no drug is given, of the diagnosis."""
     joins, conditions = [], ["true"]
     if question.drug or question.diagnosis:
-        table, match = ("drugs", "contains(drug, lower($drug))") if question.drug else ("diagnoses", "code = $diagnosis")
-        joins.append(f"""join (select patient_id, min(start_date) as day, min(age_at_start) as age
-                               from {schema}.{table} where {match} group by patient_id) start using (patient_id)""")
+        joins.append(f"join ({start_day(question, schema)}) start using (patient_id)")
     if question.diagnosis:
         conditions.append(f"patient_id in (select patient_id from {schema}.diagnoses where code = $diagnosis)")
     if question.min_age is not None:
@@ -53,6 +50,13 @@ def matching_patients(con: duckdb.DuckDBPyConnection, question: Question, schema
     sql = f"select patient_id from {schema}.patients p {' '.join(joins)} where {' and '.join(conditions)}"
     values = question.model_dump(exclude_none=True, exclude={"text", "lab_timing"})
     return {row[0] for row in con.execute(sql, values).fetchall()}
+
+
+def start_day(question: Question, schema: str) -> str:
+    """The start day is the first day of the drug or, if no drug is given, of the diagnosis."""
+    table, match = ("drugs", "contains(drug, lower($drug))") if question.drug else ("diagnoses", "code = $diagnosis")
+    return f"""select patient_id, min(start_date) as day, min(age_at_start) as age
+               from {schema}.{table} where {match} group by patient_id"""
 
 
 def lab_conditions(question: Question) -> str:

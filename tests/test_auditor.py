@@ -8,7 +8,8 @@ from typer.testing import CliRunner
 from cdp.__main__ import app
 from cdp.api import create_app
 from cdp.guard import TOO_CLOSE, TOO_FEW, Answer, ask
-from cdp.pipeline import open_database, run_pipeline
+from cdp.database import open_database
+from cdp.pipeline import run_pipeline
 from cdp.question import Question
 from tests.conftest import KEY
 from tests.make_data import drug, patient, write_folder
@@ -81,7 +82,7 @@ def test_hospital_sees_the_reason_but_not_the_count_or_the_patients(con, databas
         ask(con, question)
     con.close()
     lines = CliRunner().invoke(app, ["audit-log", "--out", str(database)]).output.splitlines()
-    assert [line[21:] for line in lines if line.startswith("20")] == ["ANSWERED", "REFUSED", "REFUSED"]
+    assert [line[21:] for line in lines if line.startswith("20")] == ["count ANSWERED", "count REFUSED", "count REFUSED"]
     assert [line for line in lines if not line.startswith("20")] == [
         '  Question: drug "metformin", min age 18',
         '  Question: drug "metformin", min age 23', f"  Reason: {TOO_CLOSE}",

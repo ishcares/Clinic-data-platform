@@ -1,6 +1,7 @@
 """Command line: python -m cdp run --data <folder>"""
 import json
 import secrets
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -8,16 +9,27 @@ import duckdb
 import typer
 from pydantic import ValidationError
 
+from cdp.database import open_database
 from cdp.guard import ANSWERED, Answer, ask, read_log
 from cdp.ingest import BadFolder
-from cdp.pipeline import AnswerChanged, open_database, run_pipeline
+from cdp.pipeline import AnswerChanged, run_pipeline
 from cdp.privacy import BadKey, read_key
+from cdp.profile import BandCounts, Profile, ProfileQuestion, ask_profile
 from cdp.question import Question, load_question
 
 app = typer.Typer(add_completion=False, help="Mini Clinical Data Platform", pretty_exceptions_show_locals=False)
 EXAMPLES_SHOWN = 5
-DATABASE_BUSY = "another program is using the database. Try again in a moment"
 DEFAULT_QUESTION = Path(__file__).parent.parent / "questions" / "metformin_hba1c.toml"
+
+# The settings that count and profile share.
+Diagnosis = Annotated[Optional[str], typer.Option(help="SNOMED code")]
+Drug = Annotated[Optional[str], typer.Option(help="Generic drug name")]
+Lab = Annotated[Optional[str], typer.Option(help="LOINC code")]
+Above = Annotated[Optional[float], typer.Option(help="Lab value above this")]
+Below = Annotated[Optional[float], typer.Option(help="Lab value below this")]
+LabTiming = Annotated[str, typer.Option(help="any, before or after the start day")]
+MinAge = Annotated[Optional[int], typer.Option(help="Youngest age on the start day")]
+Out = Annotated[Path, typer.Option(help="Folder with the private database")]
 
 
 @app.command()
@@ -27,16 +39,10 @@ def run(
     question: Annotated[Path, typer.Option(help="Settings file with the research question")] = DEFAULT_QUESTION,
 ):
     """Clean the data, make it private, report what changed and answer the research question."""
-    try:
+    with clear_errors():
         asked = load_question(question)
         run_pipeline(data, out, asked, read_key())
         con = open_database(out)
-    except ValidationError as error:
-        stop(explain(error))
-    except duckdb.IOException:
-        stop(DATABASE_BUSY)
-    except (BadFolder, BadKey, AnswerChanged, OSError, ValueError) as error:
-        stop(str(error))
     show_rule_report(con)
     show_rejected(con, out)
     typer.echo("Same patients match before and after date shifting: yes")
@@ -45,40 +51,32 @@ def run(
 
 
 @app.command()
-def count(
-    diagnosis: Annotated[Optional[str], typer.Option(help="SNOMED code")] = None,
-    drug: Annotated[Optional[str], typer.Option(help="Generic drug name")] = None,
-    lab: Annotated[Optional[str], typer.Option(help="LOINC code")] = None,
-    above: Annotated[Optional[float], typer.Option(help="Lab value above this")] = None,
-    below: Annotated[Optional[float], typer.Option(help="Lab value below this")] = None,
-    lab_timing: Annotated[str, typer.Option(help="any, before or after the start day")] = "any",
-    min_age: Annotated[Optional[int], typer.Option(help="Youngest age on the start day")] = None,
-    out: Annotated[Path, typer.Option(help="Folder with the private database")] = Path("output"),
-):
+def count(diagnosis: Diagnosis = None, drug: Drug = None, lab: Lab = None, above: Above = None, below: Below = None,
+          lab_timing: LabTiming = "any", min_age: MinAge = None, out: Out = Path("output")):
     """Count patients. The start day is the first day of the drug or, with no drug, of the diagnosis."""
-    try:
+    with clear_errors():
         asked = Question(diagnosis=diagnosis, drug=drug, lab=lab, above=above, below=below,
                          lab_timing=lab_timing, min_age=min_age)
         show_answer(ask(open_database(out), asked))
-    except ValidationError as error:
-        stop(explain(error))
-    except duckdb.IOException:
-        stop(DATABASE_BUSY)
-    except OSError as error:
-        stop(str(error))
 
 
 @app.command()
-def audit_log(out: Annotated[Path, typer.Option(help="Folder with the private database")] = Path("output")):
+def profile(diagnosis: Diagnosis = None, drug: Drug = None, lab: Lab = None, above: Above = None, below: Below = None,
+            lab_timing: LabTiming = "any", min_age: MinAge = None, out: Out = Path("output")):
+    """Summarise the patients who match in wide bands. Takes the same options as count."""
+    with clear_errors():
+        asked = ProfileQuestion(diagnosis=diagnosis, drug=drug, lab=lab, above=above, below=below,
+                                lab_timing=lab_timing, min_age=min_age)
+        show_profile(ask_profile(out, asked))
+
+
+@app.command()
+def audit_log(out: Out = Path("output")):
     """For the data owner only: every question asked, and why it was refused. The web API does not have this."""
-    try:
-        log = read_log(open_database(out))
-    except duckdb.IOException:
-        stop(DATABASE_BUSY)
-    except OSError as error:
-        stop(str(error))
-    for asked_at, decision, question in log:
-        typer.echo(f"{asked_at:%Y-%m-%d %H:%M:%S}  {'ANSWERED' if decision == ANSWERED else 'REFUSED'}")
+    with clear_errors():
+        log = read_log(open_database(out, read_only=True))
+    for asked_at, asked_for, question, decision in log:
+        typer.echo(f"{asked_at:%Y-%m-%d %H:%M:%S}  {asked_for} {'ANSWERED' if decision == ANSWERED else 'REFUSED'}")
         typer.echo(f"  Question: {settings_in_words(question)}")
         if decision != ANSWERED:
             typer.echo(f"  Reason: {decision}")
@@ -86,19 +84,14 @@ def audit_log(out: Annotated[Path, typer.Option(help="Folder with the private da
 
 
 @app.command()
-def serve(
-    out: Annotated[Path, typer.Option(help="Folder with the private database")] = Path("output"),
-    port: Annotated[int, typer.Option(help="Port on this computer")] = 8000,
-):
+def serve(out: Out = Path("output"), port: Annotated[int, typer.Option(help="Port on this computer")] = 8000):
     """Start the web API. Only this computer can reach it."""
     import uvicorn  # loaded here because it is slow, and no other command needs it
 
     from cdp.api import create_app
 
-    try:
+    with clear_errors():
         web = create_app(out)
-    except OSError as error:
-        stop(str(error))
     uvicorn.run(web, host="127.0.0.1", port=port)
 
 
@@ -106,6 +99,19 @@ def serve(
 def new_key():
     """Print a new random secret key."""
     typer.echo(secrets.token_hex(32))
+
+
+@contextmanager
+def clear_errors():
+    """Turn an expected problem into one clear line instead of a long traceback."""
+    try:
+        yield
+    except ValidationError as error:
+        stop(explain(error))
+    except duckdb.IOException:
+        stop("another program is using the database. Try again in a moment")
+    except (BadFolder, BadKey, AnswerChanged, OSError, ValueError) as error:
+        stop(str(error))
 
 
 def stop(message: str) -> None:
@@ -128,6 +134,25 @@ def settings_in_words(question: str) -> str:
 
 def show_answer(answer: Answer) -> None:
     typer.echo("REFUSED" if answer.refused else f"ANSWER: {answer.count} patients")
+
+
+def show_profile(profile: Optional[Profile]) -> None:
+    if profile is None:
+        typer.echo("REFUSED")
+        return
+    typer.echo(f"PROFILE of {profile.patients} patients")
+    show_bands("Age on the start day", profile.age_on_start_day)
+    show_bands("Gender", profile.gender)
+    if profile.highest_lab_value is not None:
+        show_bands("Highest matching lab value after the start day", profile.highest_lab_value)
+    if profile.median_years_to_first_lab is not None:
+        typer.echo(f"Median years from the start day to the first matching lab test: {profile.median_years_to_first_lab}")
+
+
+def show_bands(title: str, bands: BandCounts) -> None:
+    typer.echo(title)
+    for name, patients in bands.items():
+        typer.echo(f"  {name:14}{patients:>10}")
 
 
 def show_rule_report(con: duckdb.DuckDBPyConnection) -> None:

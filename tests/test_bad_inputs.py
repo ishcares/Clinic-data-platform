@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from cdp.guard import ask
-from cdp.pipeline import open_database, run_pipeline
+from cdp.database import open_database
+from cdp.pipeline import run_pipeline
 from cdp.question import Question, load_question
 
 PROJECT = Path(__file__).parent.parent

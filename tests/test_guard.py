@@ -3,7 +3,7 @@ from typer.testing import CliRunner
 
 from cdp.__main__ import app
 from cdp.guard import Answer, ask
-from cdp.pipeline import open_database
+from cdp.database import open_database
 from cdp.question import Question
 from tests.conftest import KEY
 from tests.make_data import condition, drug, lab, patient, write_folder
