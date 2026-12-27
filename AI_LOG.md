@@ -45,6 +45,10 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   refusal. The reason now stays in the private log.
 - 27 Dec: I decided that the hospital gets a command that shows the log, and that the hospital decides what to tell a
   researcher who was refused.
+- 27 Dec: My test checklist asked if the attack works after a restart. It did not, but the AI found that a new pipeline
+  run cleared the memory, and the attack was then answered with 65. I had this fixed instead of listed as a limit.
+- 27 Dec: I asked for a simple web page, where the list of questions stays in the browser and the hospital's log is not
+  shown.
 
 ## Where the AI helped
 

@@ -1,5 +1,6 @@
 """Step 5: the only way to get an answer out. It gives a count, never a record, and never about a small group."""
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional
 
 import duckdb
@@ -22,7 +23,7 @@ class Answer:
 def ask(con: duckdb.DuckDBPyConnection, question: Question) -> Answer:
     patients = matching_patients(con, question, schema="private")
     reason = reason_to_refuse(con, patients)
-    save_to_log(con, question, reason or ANSWERED, patients)
+    save_to_log(con, datetime.now(), question, reason or ANSWERED, patients)
     return Answer(refused=True) if reason else Answer(count=len(patients))
 
 
@@ -46,11 +47,30 @@ def earlier_answers(con: duckdb.DuckDBPyConnection) -> list[set[str]]:
     return [set(patients) for (patients,) in rows]
 
 
-def read_log(con: duckdb.DuckDBPyConnection) -> list[tuple]:
+def has_log(con: duckdb.DuckDBPyConnection, database: str) -> bool:
+    return con.execute("select 1 from duckdb_tables() where database_name = ? and table_name = 'query_log'",
+                       [database]).fetchone() is not None
+
+
+def read_log(con: duckdb.DuckDBPyConnection, database: str = "private") -> list[tuple]:
     """For the data owner. The real count is left out, because the owner may show this list to someone."""
-    return con.execute("select asked_at, decision, question from private.query_log order by asked_at").fetchall()
+    return con.execute(f"select asked_at, decision, question from {database}.query_log order by asked_at").fetchall()
 
 
-def save_to_log(con: duckdb.DuckDBPyConnection, question: Question, decision: str, patients: set[str]) -> None:
-    con.execute("insert into private.query_log values (now()::timestamp, ?, ?, ?::text[])",
-                [question.model_dump_json(exclude_none=True), decision, sorted(patients)])
+def copy_log(con: duckdb.DuckDBPyConnection, previous: str) -> None:
+    """Keep the memory when the pipeline runs again, or a new run would let someone repeat the attack.
+
+    A new key changes every made-up ID, so the saved IDs are no use. Each earlier question is asked again on the new data.
+    """
+    groups = {}
+    for asked_at, decision, settings in read_log(con, previous):
+        question = Question.model_validate_json(settings)
+        if decision == ANSWERED and settings not in groups:
+            groups[settings] = matching_patients(con, question, schema="private")
+        save_to_log(con, asked_at, question, decision, groups.get(settings, set()))
+
+
+def save_to_log(con: duckdb.DuckDBPyConnection, asked_at: datetime, question: Question, decision: str,
+                patients: set[str]) -> None:
+    con.execute("insert into private.query_log values (?, ?, ?, ?::text[])",
+                [asked_at, question.model_dump_json(exclude_none=True), decision, sorted(patients)])

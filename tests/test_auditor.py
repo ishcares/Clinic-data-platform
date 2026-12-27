@@ -86,7 +86,7 @@ def test_hospital_sees_the_reason_but_not_the_count_or_the_patients(con, databas
         '  Question: drug "metformin", min age 18',
         '  Question: drug "metformin", min age 23', f"  Reason: {TOO_CLOSE}",
         '  Question: drug "naproxen"', f"  Reason: {TOO_FEW}",
-        "3 questions asked since the last pipeline run"]
+        "3 questions asked"]
 
 
 def test_a_question_cannot_add_a_fake_line_to_the_log(con, database):

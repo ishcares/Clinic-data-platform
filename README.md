@@ -70,7 +70,8 @@ python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5
 python -m cdp count --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --lab-timing after --min-age 23
 ```
 
-The first is answered. The query auditor refuses the second, in either order, from the command line or the web.
+The first is answered. The query auditor refuses the second, in either order, from the command line or the web. It
+still remembers after a restart or a new pipeline run. To start again with an empty memory, delete the `output` folder.
 
 ## For the hospital: see why a question was refused
 

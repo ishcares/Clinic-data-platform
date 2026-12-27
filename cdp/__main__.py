@@ -33,6 +33,8 @@ def run(
         con = open_database(out)
     except ValidationError as error:
         stop(explain(error))
+    except duckdb.IOException:
+        stop(DATABASE_BUSY)
     except (BadFolder, BadKey, AnswerChanged, OSError, ValueError) as error:
         stop(str(error))
     show_rule_report(con)
@@ -80,7 +82,7 @@ def audit_log(out: Annotated[Path, typer.Option(help="Folder with the private da
         typer.echo(f"  Question: {settings_in_words(question)}")
         if decision != ANSWERED:
             typer.echo(f"  Reason: {decision}")
-    typer.echo(f"{len(log)} questions asked since the last pipeline run")
+    typer.echo(f"{len(log)} questions asked")
 
 
 @app.command()
