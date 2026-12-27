@@ -1,0 +1,102 @@
+import re
+
+import duckdb
+import pytest
+
+from cdp.pipeline import AnswerChanged, check_same_patients, open_database, run_pipeline
+from cdp.privacy import BadKey, made_up_id, read_key, shift_days
+from cdp.question import Question, matching_patients
+from tests.make_data import condition, drug, lab, patient, write_folder
+
+KEY = b"test-key-only-for-made-up-data-0123456789"
+QUESTION = Question(diagnosis="44054006", drug="metformin", lab="4548-4", above=5.7, lab_timing="after", min_age=18)
+IDS = [f"{number:04}" for number in range(1, 13)]
+
+
+@pytest.fixture
+def folder(tmp_path):
+    return write_folder(tmp_path / "data", patients=[patient(i) for i in IDS], conditions=[condition(i) for i in IDS],
+                        medications=[drug(i, stop="2012-03-01T08:00:00Z") for i in IDS],
+                        observations=[lab(i) for i in IDS] + [lab("9999")])
+
+
+def test_no_identifying_detail_in_any_output_file(folder, tmp_path):
+    run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
+    with open_database(tmp_path / "out") as con:
+        tables = [row[0] for row in con.execute(
+            "select table_name from duckdb_tables() where database_name = 'private'").fetchall()]
+        text = " ".join(str(con.execute(f"select * from private.{table}").fetchall()) for table in tables)
+    files = [path for path in (tmp_path / "out").iterdir()]
+    text += " ".join(path.read_bytes().decode("latin-1") for path in files)
+    assert {path.name for path in files} == {"private.duckdb", "rejected_rows.csv", "rule_report.csv"}
+    for secret in ["Testfirst", "Testlast", "999-00", "Test Street", "Boston", "02101", "visit-", "payer", "9999"]:
+        assert secret not in text
+    for i in IDS:
+        assert not re.search(rf"\b[SX]?{i}\b", text.replace(f"P{i}", ""))
+
+
+def test_made_up_ids_are_stable_and_depend_on_the_key():
+    assert made_up_id(KEY, "0001") == made_up_id(KEY, "0001")
+    assert made_up_id(KEY, "0001") != made_up_id(KEY, "0002")
+    assert made_up_id(KEY, "0001") != made_up_id(b"another key", "0001")
+
+
+def test_shift_is_one_to_365_days_and_differs_between_patients():
+    shifts = [shift_days(KEY, str(number)) for number in range(5000)]
+    assert (min(shifts), max(shifts)) == (1, 365)
+
+
+def test_every_date_of_a_patient_moves_by_the_same_days(folder, tmp_path):
+    run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
+    with open_database(tmp_path / "out") as con:
+        for i in IDS:
+            moved = con.execute("""
+                select date '1960-05-01' - p.birth_date, date '2010-01-01' - c.start_date,
+                       date '2012-01-01' - d.start_date, date '2012-03-01' - d.stop_date, date '2015-03-01' - l.date
+                from private.patients p join private.diagnoses c using (patient_id)
+                join private.drugs d using (patient_id) join private.labs l using (patient_id)
+                where patient_id = ?""", [made_up_id(KEY, i)]).fetchone()
+            assert set(moved) == {shift_days(KEY, i)}
+
+
+@pytest.mark.parametrize("birth, counts", [("1994-01-01", True), ("1994-01-02", False)])
+def test_18th_birthday_gives_the_same_answer_after_shifting(tmp_path, birth, counts):
+    ids = [f"{number:04}" for number in range(200)]  # different IDs get different shifts, and some cross a leap day
+    folder = write_folder(tmp_path / "data", patients=[patient(i, birth=birth) for i in ids],
+                          conditions=[condition(i) for i in ids], medications=[drug(i) for i in ids],
+                          observations=[lab(i) for i in ids])
+    run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
+    with open_database(tmp_path / "out") as con:
+        assert len(matching_patients(con, QUESTION, schema="private")) == (200 if counts else 0)
+
+
+def test_run_stops_if_shifting_changes_the_answer():
+    con = duckdb.connect()
+    con.execute("create schema clean")
+    con.execute("create schema private")
+    con.execute("create table id_map as select 'a' as real_id, 'P1' as fake_id")
+    for schema, start in [("clean", "2020-01-01"), ("private", "2022-01-01")]:
+        name = "a" if schema == "clean" else "P1"
+        con.execute(f"create table {schema}.patients as select '{name}' as patient_id")
+        con.execute(f"create table {schema}.drugs as select '{name}' as patient_id, 'metformin' as drug, "
+                    f"date '{start}' as start_date, 40 as age_at_start")
+        con.execute(f"create table {schema}.labs as select '{name}' as patient_id, 'x' as code, date '2021-01-01' as date")
+    with pytest.raises(AnswerChanged):
+        check_same_patients(con, Question(drug="metformin", lab="x", lab_timing="after"))
+
+
+def test_description_that_names_the_patient_is_removed(tmp_path):
+    row = condition("0001").replace("Test condition", "Seen Testfirst0001 Testlast0001 today")
+    folder = write_folder(tmp_path / "data", patients=[patient("0001")], conditions=[row, condition("0001")])
+    run_pipeline(folder, tmp_path / "out", QUESTION, KEY)
+    log = (tmp_path / "out" / "rejected_rows.csv").read_text()
+    assert "conditions.csv,2,identifying text" in log and "Testlast" not in log
+
+
+@pytest.mark.parametrize("key", [None, "", "short"])
+def test_missing_or_short_key_stops_the_run(monkeypatch, key):
+    monkeypatch.delenv("CDP_SECRET_KEY", raising=False)
+    if key is not None:
+        monkeypatch.setenv("CDP_SECRET_KEY", key)
+    with pytest.raises(BadKey):
+        read_key()

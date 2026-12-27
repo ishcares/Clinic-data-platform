@@ -4,6 +4,8 @@ from pathlib import Path
 
 import duckdb
 
+from cdp.rules import add_to_report
+
 REQUIRED_COLUMNS = {
     "patients": ["Id", "BIRTHDATE", "DEATHDATE", "SSN", "DRIVERS", "PASSPORT", "FIRST", "LAST",
                  "MAIDEN", "RACE", "ETHNICITY", "GENDER", "ADDRESS"],
@@ -22,8 +24,11 @@ def load_folder(con: duckdb.DuckDBPyConnection, folder: Path) -> None:
     con.execute("create schema raw")
     # Only the place of a rejected row is stored, never its content: the log is an output too.
     con.execute("create table rejected_rows (file text, line bigint, rule text, reason text)")
+    con.execute("create table rule_report (step integer, file text, rule text, action text, rows bigint)")
     for name in REQUIRED_COLUMNS:
         load_file(con, name, folder / f"{name}.csv")
+        rows = con.execute(f"select count(*) from raw.{name}").fetchone()[0]
+        add_to_report(con, name, "readable rows", "loaded", rows)
 
 
 def check_folder(folder: Path) -> None:
@@ -65,6 +70,8 @@ def load_file(con: duckdb.DuckDBPyConnection, name: str, path: Path) -> None:
     check_no_line_was_lost(con, name, path, line_count)
     use_real_line_numbers(con, name)
     con.execute("insert into rejected_rows select ?, line, rule, reason from unreadable", [path.name])
+    removed = con.execute("select count(*) from unreadable").fetchone()[0]
+    add_to_report(con, name, "unreadable line", "removed", removed)
 
 
 def scan_lines(path: Path) -> tuple[int, list[int]]:

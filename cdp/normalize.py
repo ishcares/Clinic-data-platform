@@ -18,7 +18,6 @@ DATE = r"^\d{4}-\d{2}-\d{2}$"
 
 
 def normalize(con: duckdb.DuckDBPyConnection) -> None:
-    con.execute("create table rule_report (step integer, file text, rule text, action text, rows bigint)")
     for name in START_COLUMN:
         reject_repeated_rows(con, name)  # before dates are cut, or same-day retests would look repeated
         reject_blank_required(con, name)
@@ -30,6 +29,7 @@ def normalize(con: duckdb.DuckDBPyConnection) -> None:
     for name in RECORD_FILES:
         reject_unknown_patients(con, name)
         reject_before_birth(con, name)
+        reject_identifying_text(con, name)
     use_generic_drug_names(con)
     keep_blanks(con, "observations", "UNITS")
     use_one_unit_per_lab(con)
@@ -96,6 +96,16 @@ def reject_before_birth(con, name: str) -> None:
            f"line in (select r.line from raw.{name} r join raw.patients p on p.Id = r.PATIENT where r.{start} < p.BIRTHDATE)")
 
 
+def reject_identifying_text(con, name: str) -> None:
+    """Descriptions reach the private data, so a row that names its own patient must not."""
+    text = "lower(r.DESCRIPTION)"
+    numbers = " or ".join(f"contains({text}, lower(p.{column}))" for column in ["Id", "SSN", "DRIVERS", "PASSPORT", "ADDRESS"])
+    # Both names together, because a single one can be an ordinary word: "White" is in "White oak IgE".
+    full_name = f"(contains({text}, lower(p.FIRST)) and contains({text}, lower(p.LAST)))"
+    reject(con, name, "identifying text", "DESCRIPTION contains the patient's own name, address or ID number",
+           f"line in (select r.line from raw.{name} r join raw.patients p on p.Id = r.PATIENT where {numbers} or {full_name})")
+
+
 def use_generic_drug_names(con) -> None:
     names = [row[0] for row in con.execute("select distinct DESCRIPTION from raw.medications").fetchall()]
     con.execute("create temp table drug_names as select unnest(?::text[]) as description, unnest(?::text[]) as generic",
@@ -121,5 +131,5 @@ def build_clean_tables(con) -> None:
             from raw.{name} r join clean.patients p on p.patient_id = r.PATIENT""")
     con.execute("""create table clean.labs as
         select PATIENT as patient_id, DATE::date as date, CODE as code, DESCRIPTION as description,
-               number as value, UNITS as unit, case when number is null then VALUE end as text_value
+               number as value, UNITS as unit
         from raw.observations""")

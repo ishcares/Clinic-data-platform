@@ -1,46 +1,71 @@
 """Command line: python -m cdp run --data <folder>"""
+import secrets
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Optional
 
 import duckdb
 import typer
 from pydantic import ValidationError
 
-from cdp.ingest import REQUIRED_COLUMNS, BadFolder, load_folder
-from cdp.normalize import normalize
-from cdp.question import load_question, matching_patients
+from cdp.guard import Answer, ask
+from cdp.ingest import BadFolder
+from cdp.pipeline import AnswerChanged, open_database, run_pipeline
+from cdp.privacy import BadKey, read_key
+from cdp.question import Question, load_question
 
 app = typer.Typer(add_completion=False, help="Mini Clinical Data Platform")
 EXAMPLES_SHOWN = 5
 DEFAULT_QUESTION = Path(__file__).parent.parent / "questions" / "metformin_hba1c.toml"
 
 
-@app.callback()
-def main():
-    """Mini Clinical Data Platform"""
-
-
 @app.command()
 def run(
     data: Annotated[Path, typer.Option(help="Folder with the four CSV files")],
+    out: Annotated[Path, typer.Option(help="Where the private database and reports go")] = Path("output"),
     question: Annotated[Path, typer.Option(help="Settings file with the research question")] = DEFAULT_QUESTION,
 ):
-    """Load and clean the four files, report what changed, and answer the research question."""
-    con = duckdb.connect()  # in memory, so real names and IDs are never saved to disk
+    """Clean the data, make it private, report what changed and answer the research question."""
     try:
         asked = load_question(question)
-        load_folder(con, data)
+        run_pipeline(data, out, asked, read_key())
+        con = open_database(out)
     except ValidationError as error:
         stop(explain(error))
-    except (BadFolder, OSError, ValueError) as error:
+    except (BadFolder, BadKey, AnswerChanged, OSError, ValueError) as error:
         stop(str(error))
-    for name in REQUIRED_COLUMNS:
-        rows = con.execute(f"select count(*) from raw.{name}").fetchone()[0]
-        typer.echo(f"{name:14}{rows:>12,} rows loaded")
-    normalize(con)
     show_rule_report(con)
-    show_rejected(con)
-    typer.echo(f"\n{asked.text}\nANSWER: {len(matching_patients(con, asked, schema='clean'))} patients")
+    show_rejected(con, out)
+    typer.echo("Same patients match before and after date shifting: yes")
+    typer.echo(f"\n{asked.text}")
+    show_answer(ask(con, asked))
+
+
+@app.command()
+def count(
+    diagnosis: Annotated[Optional[str], typer.Option(help="SNOMED code")] = None,
+    drug: Annotated[Optional[str], typer.Option(help="Generic drug name")] = None,
+    lab: Annotated[Optional[str], typer.Option(help="LOINC code")] = None,
+    above: Annotated[Optional[float], typer.Option(help="Lab value above this")] = None,
+    below: Annotated[Optional[float], typer.Option(help="Lab value below this")] = None,
+    lab_timing: Annotated[str, typer.Option(help="any, before or after the start day")] = "any",
+    min_age: Annotated[Optional[int], typer.Option(help="Youngest age on the start day")] = None,
+    out: Annotated[Path, typer.Option(help="Folder with the private database")] = Path("output"),
+):
+    """Count patients. The start day is the first day of the drug or, with no drug, of the diagnosis."""
+    try:
+        asked = Question(diagnosis=diagnosis, drug=drug, lab=lab, above=above, below=below,
+                         lab_timing=lab_timing, min_age=min_age)
+        show_answer(ask(open_database(out), asked))
+    except ValidationError as error:
+        stop(explain(error))
+    except OSError as error:
+        stop(str(error))
+
+
+@app.command()
+def new_key():
+    """Print a new random secret key."""
+    typer.echo(secrets.token_hex(32))
 
 
 def stop(message: str) -> None:
@@ -52,23 +77,27 @@ def explain(error: ValidationError) -> str:
     return "; ".join(f"{' '.join(str(part) for part in e['loc'])} {e['msg']}".strip() for e in error.errors())
 
 
+def show_answer(answer: Answer) -> None:
+    typer.echo(f"REFUSED: {answer.refused}" if answer.refused else f"ANSWER: {answer.count} patients")
+
+
 def show_rule_report(con: duckdb.DuckDBPyConnection) -> None:
-    typer.echo("\nRULES REPORT")
-    report = con.execute("select file, rule, action, rows from rule_report order by step").fetchall()
+    typer.echo("RULES REPORT")
+    report = con.execute("select file, rule, action, rows from private.rule_report order by step").fetchall()
     for file, rule, action, rows in report:
         if rows:
             typer.echo(f"  {file:18}{rows:>10,} {action:9}{rule}")
-    nothing_found = dict.fromkeys(rule for _, rule, _, rows in report if not rows)
     found = {rule for _, rule, _, rows in report if rows}
-    typer.echo(f"  Checked, nothing found: {', '.join(rule for rule in nothing_found if rule not in found)}\n")
+    nothing_found = dict.fromkeys(rule for _, rule, _, _ in report if rule not in found)
+    typer.echo(f"  Checked, nothing found: {', '.join(nothing_found)}\n")
 
 
-def show_rejected(con: duckdb.DuckDBPyConnection) -> None:
-    rejected = con.execute("select file, line, reason from rejected_rows order by file, line").fetchall()
+def show_rejected(con: duckdb.DuckDBPyConnection, out: Path) -> None:
+    rejected = con.execute("select file, line, reason from private.rejected_rows order by file, line").fetchall()
     if not rejected:
         typer.echo("No rows removed")
         return
-    typer.echo(f"WARNING: {len(rejected):,} rows removed. The first {min(len(rejected), EXAMPLES_SHOWN)}:")
+    typer.echo(f"WARNING: {len(rejected):,} rows removed, all listed in {out / 'rejected_rows.csv'}. For example:")
     for file, line, reason in rejected[:EXAMPLES_SHOWN]:
         typer.echo(f"  {file} line {line}: {reason}")
 
