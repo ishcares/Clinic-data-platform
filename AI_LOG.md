@@ -95,3 +95,5 @@ AI tool: Claude Code. Each line says what really happened, including who noticed
   group them as 90+. It then found that an age and a later record can still show such an age, which is listed as a limit.
 - 28 Dec: I asked for a trust report at the end of every run. It made each line a real check, and tested the report itself
   by breaking each promise on purpose to see that its line fails.
+- 28 Dec: I asked it to record the demo video. A script it wrote runs the real commands and clicks the real web page. The
+  captions follow a scene plan I gave it, and only the waiting time for commands is cut.
