@@ -256,6 +256,55 @@ Rows are from the hackathon data.
 | Leave out birth dates that show an age of 90 or over | About 680 | Otherwise the age could be worked out. The exact number changes a little with the key, because the date shift does |
 | Remove unreadable lines, impossible dates, unknown patients, records before birth, blank required values, text that names the patient, values that are not numbers, wrong units and impossible values | 0 | None in this data. The attacks above test most of them |
 
+## Design details
+
+[DESIGN.md](DESIGN.md) is the one-page version. This is the rest.
+
+**Privacy**
+
+- The output lists what to keep, not what to hide. The log of removed rows leaves out their content, because the log is
+  an output too.
+- Age is saved before dates are shifted, because a leap day can change it. Each run checks that the same patients match
+  before and after.
+- Ages of 90 and over are saved as 90 and the birth date is left out, so a question can ask for 90 or over but not 95 or
+  over.
+- The trust report checks its seven promises, not every possible leak.
+
+**Auditor**
+
+- After a new run it asks the earlier questions again, because a new key changes every made-up ID.
+- Every funnel step and profile band is remembered, so they can cause refusals later. If the last rule of a funnel
+  removes 1 to 9 patients, its exact count is refused.
+
+**Funnel**
+
+- Rounding lets researchers explore. Groups of 96 and 100 both show "about 100", so both are answered and nothing reveals
+  the 4. Two exact counts that close would be refused.
+- The auditor still refuses if the rounded numbers would differ (94 and 96 patients), or if an exact count is that close.
+- Steps and drops of 1 to 9 are hidden. Other drops are worked out from the rounded counts on the screen, because
+  rounding the real drop separately would be an extra clue.
+
+**Profile**
+
+- The group must pass the same checks as a count. The profile is calculated with a read-only database, and only the
+  auditor's log is written.
+- Bands of 1 to 9 patients are suppressed. Then the next smallest band is hidden too, until the hidden patients add up to
+  at least 10. In the research question the lab bands hold 59, 5 and 2. Hiding only the small ones would still reveal a
+  group of 7 (66 - 59), so all three are hidden.
+- The auditor remembers every group that the visible bands reveal, alone or added together. Otherwise "40 or over" from a
+  profile and a count of "39 or over" would reveal the patients aged exactly 39.
+
+**Smaller limits**
+
+- Someone who knows the rules can guess why a question was refused.
+- A profile shows an empty band as 0, and a funnel tells "no change" from a small drop, while a count of 0 is refused.
+- `audit-reset` or deleting the output folder clears the auditor's memory, so only the hospital should have that folder.
+- Someone with the private database could still work out an age over 90, from "85 at the start" and a record 8 years
+  later.
+- It follows the 90+ rule of Safe Harbor, not all of Safe Harbor, which also removes exact dates.
+- Lab bands are set only for HbA1c. Brand names are translated only for the brands in this data.
+- 2,222 records dated after the patient's death are kept. Most are death certificates and yearly scores.
+
 ## Where things are
 
 | File | Job |
@@ -275,7 +324,7 @@ Rows are from the hackathon data.
 | `cdp/trust.py` | The checks in the trust report |
 | `cdp/reference/` | Lab units, unit conversions, lab bands, code names and drug names |
 
-See [DESIGN.md](DESIGN.md) for the design and its limits, and [AI_LOG.md](AI_LOG.md) for how AI was used.
+See [DESIGN.md](DESIGN.md) for the one-page design and its limits, and [AI_LOG.md](AI_LOG.md) for how AI was used.
 
 Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic, and the data
 is not in this repo.
