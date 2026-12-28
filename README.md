@@ -88,13 +88,28 @@ One command runs everything on any folder with the same four files:
 python -m cdp run --data "path\to\coherent-clinical-data-csv"
 ```
 
-It takes about 10 seconds and writes three files to `output/`:
+It takes about 15 seconds and writes three files to `output/`:
 
 | File | What it holds |
 |---|---|
 | `private.duckdb` | The clean, private dataset |
 | `rejected_rows.csv` | Every removed row: file, line number, rule and reason |
 | `rule_report.csv` | How many rows each rule affected |
+
+Every run ends with a trust report. Each line is tested on that run:
+
+```
+✅ Research answer: 66, same patients with a second secret key
+✅ Leak scan: 0 of 22,111 real names, ID numbers and addresses found in the output
+✅ Dates: 2,263,831 shifted by 1 to 365 days, and every one moves back to the real date
+✅ Ages 90 and over: 45,411 grouped as 90+, 679 birth dates left out, 0 still visible
+✅ Rejected rows: 1,249 logged with a reason, 0 dropped silently
+✅ Two-question attack: the same question with age 23+ was refused
+✅ Counts under 10: a question about a rare diagnosis was refused
+```
+
+`❌` means a check failed, and the run ends with an error. `➖` means this data has nothing to test it with. The attack runs
+on a temporary copy, so it is not in the question log. Two of the numbers change a little with the secret key.
 
 ## Ask a new question
 
@@ -257,6 +272,7 @@ Rows are from the hackathon data.
 | `cdp/api.py`, `page.html` | The web API and the web page |
 | `cdp/database.py` | Opens the private database |
 | `cdp/pipeline.py` | Runs the steps in order |
+| `cdp/trust.py` | The checks in the trust report |
 | `cdp/reference/` | Lab units, unit conversions, lab bands, code names and drug names |
 
 See [DESIGN.md](DESIGN.md) for the design and its limits, and [AI_LOG.md](AI_LOG.md) for how AI was used.

@@ -12,6 +12,7 @@ from cdp.normalize import normalize
 from cdp.privacy import build_private_tables
 from cdp.profile import build_profile
 from cdp.question import Question, matching_patients
+from cdp.trust import Check, check_output
 
 REPORTS = {"rule_report": "step", "rejected_rows": "file, line"}
 
@@ -20,7 +21,7 @@ class AnswerChanged(Exception):
     """Making the data private changed the answer, so the output cannot be trusted."""
 
 
-def run_pipeline(data: Path, out: Path, question: Question, key: bytes) -> None:
+def run_pipeline(data: Path, out: Path, question: Question, key: bytes) -> list[Check]:
     out.mkdir(parents=True, exist_ok=True)
     unfinished = out / f"{DATABASE}.unfinished"
     unfinished.unlink(missing_ok=True)
@@ -39,9 +40,10 @@ def run_pipeline(data: Path, out: Path, question: Question, key: bytes) -> None:
                 copy_log(con, "previous")
             con.execute("detach previous")
         con.execute("detach private")
+        unfinished.replace(out / DATABASE)  # a failed run never replaces the last good database
+        return check_output(con, data, out, question)
     finally:
         con.close()
-    unfinished.replace(out / DATABASE)  # a failed run never replaces the last good database
 
 
 def check_same_patients(con: duckdb.DuckDBPyConnection, question: Question) -> None:

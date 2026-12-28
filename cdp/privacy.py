@@ -42,13 +42,13 @@ def shift_days(key: bytes, patient_id: str) -> int:
 def build_private_tables(con: duckdb.DuckDBPyConnection, key: bytes) -> None:
     """Copy into the attached "private" database only the columns named here. Anything not named stays behind."""
     ids = [row[0] for row in con.execute("select patient_id from clean.patients").fetchall()]
-    con.execute("create temp table id_map (real_id text primary key, fake_id text unique, days integer)")
+    con.execute("create or replace temp table id_map (real_id text primary key, fake_id text unique, days integer)")
     con.execute("insert into id_map select unnest(?::text[]), unnest(?::text[]), unnest(?::integer[])",
                 [ids, [made_up_id(key, i) for i in ids], [shift_days(key, i) for i in ids]])
 
     # HIPAA Safe Harbor groups ages 90 and over, so a birth date that shows such an age is never written.
     # The shifted dates are checked too, because shifting makes a living patient look up to a year older.
-    con.execute(f"""create temp table oldest as
+    con.execute(f"""create or replace temp table oldest as
         select t.patient_id from clean.patients t join id_map m on m.real_id = t.patient_id
         where t.birth_date + interval {OLDEST_AGE} year <= coalesce(t.death_date, current_date)
            or t.birth_date - m.days + interval {OLDEST_AGE} year <= coalesce(t.death_date - m.days, current_date)""")

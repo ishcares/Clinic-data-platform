@@ -1,6 +1,7 @@
 """Command line: python -m cdp run --data <folder>"""
 import json
 import secrets
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Optional
@@ -17,6 +18,7 @@ from cdp.pipeline import AnswerChanged, run_pipeline
 from cdp.privacy import BadKey, read_key
 from cdp.profile import BandCounts, Profile, ProfileQuestion, ask_profile
 from cdp.question import DEFAULT_QUESTION, Question, load_question
+from cdp.trust import RESEARCH_ANSWER, Check
 
 app = typer.Typer(add_completion=False, help="Mini Clinical Data Platform", pretty_exceptions_show_locals=False)
 EXAMPLES_SHOWN = 5
@@ -41,13 +43,17 @@ def run(
     """Clean the data, make it private, report what changed and answer the research question."""
     with clear_errors():
         asked = load_question(question)
-        run_pipeline(data, out, asked, read_key())
+        checks = run_pipeline(data, out, asked, read_key())
         con = open_database(out)
     show_rule_report(con)
     show_rejected(con, out)
     typer.echo("Same patients match before and after date shifting: yes")
     typer.echo(f"\n{asked.text}")
-    show_answer(ask(con, asked))
+    answer = ask(con, asked)
+    show_answer(answer)
+    show_trust_report(checks, answer)
+    if any(check.passed is False for check in checks):
+        stop("a check failed. Do not share this output")
 
 
 @app.command()
@@ -160,6 +166,19 @@ def settings_in_words(question: str) -> str:
 
 def show_answer(answer: Answer) -> None:
     typer.echo("REFUSED" if answer.refused else f"ANSWER: {answer.count} patients")
+
+
+def show_trust_report(checks: list[Check], answer: Answer) -> None:
+    try:
+        "✅❌➖".encode(sys.stdout.encoding or "ascii")
+        marks = {True: "✅", False: "❌", None: "➖"}
+    except UnicodeEncodeError:  # some older terminals and files cannot hold these signs
+        marks = {True: "PASS", False: "FAIL", None: "SKIP"}
+    typer.echo("\nTRUST REPORT, checked on this run")
+    for name, passed, detail in checks:
+        if name == RESEARCH_ANSWER:
+            detail = f"{'refused' if answer.refused else answer.count}, {detail}"
+        typer.echo(f"{marks[passed]} {name}: {detail}")
 
 
 def show_profile(profile: Optional[Profile]) -> None:

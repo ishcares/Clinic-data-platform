@@ -45,4 +45,4 @@ def test_run_command_also_refuses_a_small_answer(tmp_path, monkeypatch):
                           medications=[drug("0001")], observations=[lab("0001")])
     result = CliRunner().invoke(app, ["run", "--data", str(folder), "--out", str(tmp_path / "out")])
     assert result.exit_code == 0
-    assert result.output.endswith("REFUSED\n") and "ANSWER" not in result.output
+    assert "\nREFUSED\n" in result.output and "ANSWER" not in result.output and "answer: refused" in result.output

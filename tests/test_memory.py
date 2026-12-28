@@ -71,7 +71,7 @@ def test_attack_through_the_run_command_is_refused(first_run, tmp_path, monkeypa
     monkeypatch.setenv("CDP_SECRET_KEY", OTHER_KEY.decode())
     (tmp_path / "attack.toml").write_text('drug = "metformin"\nmin_age = 23\n')
     result = CliRunner().invoke(app, ["run", "--data", str(data), "--out", str(out), "--question", str(tmp_path / "attack.toml")])
-    assert result.output.endswith("REFUSED\n") and "ANSWER" not in result.output
+    assert "\nREFUSED\n" in result.output and "ANSWER" not in result.output and "answer: refused" in result.output
 
 
 def test_failed_run_keeps_the_old_database_and_its_memory(first_run, tmp_path):

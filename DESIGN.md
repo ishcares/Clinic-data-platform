@@ -14,6 +14,8 @@
   change it. Each run checks that the same patients match before and after.
 - **Ages 90 and over are grouped as 90+**, as in HIPAA Safe Harbor, because very old people are easy to recognise. Their
   age is saved as 90 and their birth date is left out, so a question can ask for 90 or over but not 95 or over.
+- **Every run ends with a trust report** that tests the finished output: it searches for real names and IDs, moves every
+  date back, uses a second key, and tries a two-question attack. It checks these seven promises, not every possible leak.
 - **A question is a settings file.** Drug, diagnosis, lab, limits, age and timing can change without new code.
 
 ## Our own feature: the query auditor
